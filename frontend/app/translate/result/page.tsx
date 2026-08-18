@@ -1,0 +1,22 @@
+"use client";
+
+import { useState } from "react";
+import { CheckCircle, Copy, FilePdf, Heart, Rows, Translate } from "@phosphor-icons/react";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { ExportModal } from "@/components/export-modal";
+import { sourceParagraphs, translatedParagraphs } from "@/lib/data";
+import { useApp } from "@/components/app-provider";
+
+export default function TranslationResultPage() {
+  const [layout, setLayout] = useState<"side" | "vi">("side"); const [copied, setCopied] = useState(false); const [modal, setModal] = useState(false);
+  const { favorites, toggleFavorite } = useApp(); const saved = favorites.includes("targeted-oncology");
+  async function copyTranslation() { await navigator.clipboard?.writeText(translatedParagraphs.join("\n\n")); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }
+  return <><SiteHeader /><main className="page-shell py-10"><section className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"><div><div className="flex items-center gap-2 text-sm font-bold text-emerald-700"><CheckCircle weight="fill" /> Translation complete</div><h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight">Efficacy of Novel Therapeutics in Oncology</h1><p className="mt-2 text-sm text-muted">Clinical Trial Report · Translated Oct 24, 2024</p></div><div className="flex flex-wrap gap-2"><button onClick={() => toggleFavorite("targeted-oncology")} className="focus-ring rounded-lg border border-line bg-white p-3 text-primary" aria-label="Toggle favorite"><Heart size={20} weight={saved ? "fill" : "regular"} /></button><button onClick={copyTranslation} className="focus-ring flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm font-bold text-primary"><Copy /> {copied ? "Copied" : "Copy all"}</button><button onClick={() => setModal(true)} className="focus-ring flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-white"><FilePdf /> Export PDF</button></div></section>
+    <div className="mt-8 flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-3 sm:flex-row sm:items-center"><div className="flex items-center gap-2 px-2 text-sm font-bold"><Translate className="text-primary" /> English <span className="text-muted">→</span> Vietnamese</div><div className="flex rounded-lg bg-canvas p-1"><button onClick={() => setLayout("side")} className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-bold ${layout === "side" ? "bg-white text-primary shadow-sm" : "text-muted"}`}><Rows /> Side-by-side</button><button onClick={() => setLayout("vi")} className={`rounded-md px-3 py-2 text-xs font-bold ${layout === "vi" ? "bg-white text-primary shadow-sm" : "text-muted"}`}>Vietnamese only</button></div></div>
+    <section className={`mt-5 grid gap-5 ${layout === "side" ? "lg:grid-cols-2" : "mx-auto max-w-4xl"}`}>
+      {layout === "side" && <article className="card overflow-hidden"><header className="border-b border-line bg-slate-50 px-6 py-4"><p className="eyebrow">Source text</p><h2 className="mt-1 font-bold">English 🇬🇧</h2></header><div className="space-y-6 p-6 text-[15px] leading-8 text-slate-700"><section><h3 className="mb-3 text-lg font-bold text-ink">Abstract</h3><p>{sourceParagraphs[0]}</p></section><section><h3 className="mb-3 text-lg font-bold text-ink">1. Introduction</h3><p>{sourceParagraphs[1]}</p></section></div></article>}
+      <article className="card overflow-hidden"><header className="flex items-center justify-between border-b border-blue-100 bg-blue-50 px-6 py-4"><div><p className="eyebrow text-primary">Vietnamese translation</p><h2 className="mt-1 font-bold">Tiếng Việt 🇻🇳</h2></div><button onClick={copyTranslation} className="focus-ring rounded-lg p-2 text-primary hover:bg-white" aria-label="Copy Vietnamese translation"><Copy /></button></header><div className="space-y-6 p-6 text-[15px] leading-8 text-slate-700"><section><h3 className="mb-3 text-lg font-bold text-ink">Tóm tắt</h3><p>{translatedParagraphs[0]}</p></section><section><h3 className="mb-3 text-lg font-bold text-ink">1. Giới thiệu</h3><p>{translatedParagraphs[1]}</p></section><div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Bản dịch do AI tạo. Vui lòng tham khảo ý kiến chuyên gia y tế trước khi sử dụng cho quyết định lâm sàng.</div></div></article>
+    </section>
+  </main><SiteFooter /><ExportModal open={modal} onClose={() => setModal(false)} /></>;
+}
