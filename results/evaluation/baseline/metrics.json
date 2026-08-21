@@ -1,0 +1,34 @@
+{
+  "run_name": "baseline",
+  "base_model": "google/madlad400-3b-mt",
+  "adapter_repo_id": null,
+  "test_rows": 10000,
+  "test_sha256": "2f487982b9c374b927f3392048b4a067a134c6e2beb5ef502b2428a52dad17b6",
+  "comparison_config": {
+    "base_model": "google/madlad400-3b-mt",
+    "test_sha256": "2f487982b9c374b927f3392048b4a067a134c6e2beb5ef502b2428a52dad17b6",
+    "batch_size": 32,
+    "max_source_length": 200,
+    "max_new_tokens": 200,
+    "num_beams": 4,
+    "do_sample": false,
+    "early_stopping": true,
+    "metric_protocol": "sacrebleu-2.3.1_bleu-13a-exp_chrf6-word0"
+  },
+  "experiment_fingerprint": "326c252598c1007c13983d348f721578d53d129012a406f9762d150ca86e98f8",
+  "bleu": 37.75361740917751,
+  "chrf": 54.036132880060904,
+  "bleu_signature": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.3.1",
+  "chrf_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.3.1",
+  "generation": {
+    "batch_size": 32,
+    "max_source_length": 200,
+    "max_new_tokens": 200,
+    "num_beams": 4,
+    "do_sample": false
+  },
+  "transformers_version": "4.57.3",
+  "torch_version": "2.8.0+cu128",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "finished_at": "2026-08-20T16:33:32.632901+00:00"
+}

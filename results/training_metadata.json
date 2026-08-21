@@ -1,0 +1,52 @@
+{
+  "base_model": "google/madlad400-3b-mt",
+  "hf_repo_id": "NguyenAn05/MedEV-MADLAD400-3B-LoRA",
+  "dataset": {
+    "train": 80000,
+    "validation": 10000
+  },
+  "data_fingerprint": "36423c403ee72946826a8a34750802d0d2849c4a666b13cfa915d4e9744ab6c6",
+  "tokenized_cache": "/vol/tokenized/36423c403ee72946-src200-tgt200",
+  "precision": "bfloat16",
+  "epochs": 3,
+  "learning_rate": 0.0001,
+  "train_batch_size": 16,
+  "validation_batch_size": 32,
+  "gradient_accumulation_steps": 2,
+  "effective_batch_size": 32,
+  "max_source_length": 200,
+  "max_target_length": 200,
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": [
+      "q",
+      "v"
+    ]
+  },
+  "best_checkpoint": "/vol/training/MedEV-MADLAD400-3B-LoRA/checkpoints/checkpoint-7500",
+  "best_eval_loss": 0.9295125603675842,
+  "logged_events": 304,
+  "train_metrics": {
+    "train_runtime": 3001.61,
+    "train_samples_per_second": 79.957,
+    "train_steps_per_second": 2.499,
+    "total_flos": 1.7424126918210355e+17,
+    "train_loss": 1.0791839317321776,
+    "epoch": 3.0
+  },
+  "transformers_version": "4.57.3",
+  "torch_version": "2.8.0+cu128",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "peak_gpu_memory_gib": 66.798828125,
+  "gpu_monitor": {
+    "samples": 595,
+    "gpu_utilization_mean_pct": 64.30420168067226,
+    "gpu_utilization_max_pct": 100.0,
+    "memory_used_max_mib": 69157.0,
+    "power_draw_mean_watts": 317.9701176470588,
+    "power_draw_max_watts": 571.02
+  },
+  "finished_at": "2026-08-20T17:39:46.617623+00:00"
+}
