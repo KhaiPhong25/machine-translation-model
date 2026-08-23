@@ -1,18 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, MagnifyingGlass, ShieldCheck, Sparkle } from "@phosphor-icons/react";
 import { ArticleCard } from "@/components/article-card";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { articles } from "@/lib/data";
+import { ApiError, articlesApi, type ArticleListItem } from "@/lib/api-client";
 
 export default function HomePage() {
   const [query, setQuery] = useState("");
-  const filtered = useMemo(() => articles.filter((article) => `${article.title} ${article.category}`.toLowerCase().includes(query.toLowerCase())), [query]);
-  return <>
-    <SiteHeader />
-    <main>
+  const [articles, setArticles] = useState<ArticleListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadArticles = useCallback(async (searchQuery = "") => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await articlesApi.list({ q: searchQuery || undefined, page_size: 12 });
+      setArticles(response.items);
+    } catch (requestError) {
+      setArticles([]);
+      setError(requestError instanceof ApiError ? requestError.message : "Unable to load articles.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadArticles(); }, [loadArticles]);
+  return <main>
       <section className="relative overflow-hidden bg-[linear-gradient(115deg,#eef5ff_0%,#f8fbff_55%,#e8fbfb_100%)]">
         <div className="absolute -right-32 -top-44 size-[520px] rounded-full border-[80px] border-white/45" />
         <div className="page-shell relative grid min-h-[470px] items-center gap-10 py-16 lg:grid-cols-[1.1fr_.9fr]">
@@ -23,7 +38,7 @@ export default function HomePage() {
             <label className="mt-8 flex max-w-xl items-center gap-3 rounded-xl border border-line bg-white p-2 shadow-card">
               <MagnifyingGlass className="ml-3 text-muted" size={22} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent px-1 py-2 outline-none" placeholder="Search articles, topics, or journals" aria-label="Search medical articles" />
-              <button className="focus-ring rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white">Search</button>
+              <button type="button" onClick={() => void loadArticles(query.trim())} className="focus-ring rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white">Search</button>
             </label>
           </div>
           <div className="relative mx-auto hidden aspect-square w-full max-w-[390px] lg:block">
@@ -33,10 +48,8 @@ export default function HomePage() {
         </div>
       </section>
       <section id="articles" className="page-shell py-16">
-        <div className="mb-8 flex items-end justify-between"><div><p className="eyebrow text-primary">Curated library</p><h2 className="mt-2 text-3xl font-bold">Featured research</h2></div><a href="#articles" className="hidden items-center gap-2 text-sm font-bold text-primary sm:flex">View all <ArrowRight /></a></div>
-        {filtered.length ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{filtered.slice(0, 3).map((article) => <ArticleCard key={article.id} article={article} />)}</div> : <div className="card p-12 text-center text-muted">No articles match “{query}”.</div>}
+        <div className="mb-8 flex items-end justify-between"><div><p className="eyebrow text-primary">Curated library</p><h2 className="mt-2 text-3xl font-bold">Featured research</h2></div><Link href="/articles" className="hidden items-center gap-2 text-sm font-bold text-primary sm:flex">View all <ArrowRight /></Link></div>
+        {loading ? <div className="card p-12 text-center text-muted">Loading articles…</div> : error ? <div className="card p-12 text-center text-rose-600">{error}</div> : articles.length ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{articles.slice(0, 3).map((article) => <ArticleCard key={article.id} article={article} />)}</div> : <div className="card p-12 text-center text-muted">No articles match “{query}”.</div>}
       </section>
-    </main>
-    <SiteFooter />
-  </>;
+    </main>;
 }

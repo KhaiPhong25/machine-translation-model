@@ -9,7 +9,25 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend uses interactive sample data while the feature APIs are being added to the FastAPI backend. Set the future API base URL through `NEXT_PUBLIC_API_URL` when those endpoints are available.
+Open `http://localhost:3000`. Copy `.env.local.example` to `.env.local` and set
+`NEXT_PUBLIC_API_URL` to the backend API prefix (default: `http://localhost:8000/api/v1`).
+The browser client is typed from the Swagger endpoints and supports registration,
+login, article search/listing, article details, save/unsave, logout, and one automatic
+refresh-token rotation/retry for protected requests.
+
+## Run with Docker
+
+To run the frontend independently (with the backend already available at the URL in
+`.env`), run from the `frontend` directory:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:3000`. The frontend image is a multi-stage production build and
+calls the API at `http://localhost:8000/api/v1` by default. To use another public API URL,
+set `NEXT_PUBLIC_API_URL` in `.env` before building the image. This public environment
+variable is embedded into the browser bundle at build time.
 
 ## Routes
 
