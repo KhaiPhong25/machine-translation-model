@@ -8,6 +8,10 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
 from app.core.models import Base
+from app.modules.articles import models as article_models  # noqa: F401
+from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.favorites import models as favorite_models  # noqa: F401
+from app.modules.translations import models as translation_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
@@ -60,4 +64,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-
