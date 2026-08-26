@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedEV — Medical English → Vietnamese Translation</title>
+    <meta name="description" content="Medical English to Vietnamese translation powered by MADLAD-400 3B + LoRA fine-tuning">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ========== Reset & Base ========== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-glass: rgba(17, 24, 39, 0.65);
+            --bg-glass-hover: rgba(17, 24, 39, 0.80);
+            --border-glass: rgba(99, 102, 241, 0.20);
+            --border-glass-hover: rgba(99, 102, 241, 0.40);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-indigo: #6366f1;
+            --accent-violet: #8b5cf6;
+            --accent-cyan: #22d3ee;
+            --accent-emerald: #34d399;
+            --accent-rose: #f43f5e;
+            --gradient-main: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+            --gradient-bg: radial-gradient(ellipse at 20% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+                           radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
+                           radial-gradient(ellipse at 50% 80%, rgba(34, 211, 238, 0.04) 0%, transparent 50%);
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.4);
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.15);
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: var(--gradient-bg);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ========== Animated Background Orbs ========== */
+        .bg-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+            pointer-events: none;
+            z-index: 0;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .bg-orb--1 {
+            width: 400px;
+            height: 400px;
+            background: rgba(99, 102, 241, 0.12);
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+
+        .bg-orb--2 {
+            width: 300px;
+            height: 300px;
+            background: rgba(139, 92, 246, 0.10);
+            top: 50%;
+            right: -80px;
+            animation-delay: -7s;
+        }
+
+        .bg-orb--3 {
+            width: 250px;
+            height: 250px;
+            background: rgba(34, 211, 238, 0.08);
+            bottom: -50px;
+            left: 30%;
+            animation-delay: -14s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -30px) scale(1.05); }
+            66% { transform: translate(-20px, 20px) scale(0.95); }
+        }
+
+        /* ========== Layout ========== */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 32px 24px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ========== Header ========== */
+        .header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .header__badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            background: rgba(99, 102, 241, 0.12);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--accent-indigo);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .header__badge svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+
+        .header__sub {
+            font-size: 15px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* ========== Connection Bar ========== */
+        .connection-bar {
+            background: var(--bg-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 14px 20px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: var(--transition);
+        }
+
+        .connection-bar:focus-within {
+            border-color: var(--border-glass-hover);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .connection-bar__label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .connection-bar__input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            padding: 9px 14px;
+            font-family: 'Inter', monospace;
+            font-size: 13px;
+            color: var(--text-primary);
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .connection-bar__input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .connection-bar__input:focus {
+            border-color: var(--accent-indigo);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .connection-bar__check-btn {
+            padding: 9px 18px;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.30);
+            border-radius: var(--radius-sm);
+            color: var(--accent-indigo);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+
+        .connection-bar__check-btn:hover {
+            background: rgba(99, 102, 241, 0.25);
+            border-color: var(--accent-indigo);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 500;
+            white-space: nowrap;
+            transition: var(--transition);
+        }
+
+        .status-badge--disconnected {
+            background: rgba(244, 63, 94, 0.12);
+            border: 1px solid rgba(244, 63, 94, 0.25);
+            color: var(--accent-rose);
+        }
+
+        .status-badge--connected {
+            background: rgba(52, 211, 153, 0.12);
+            border: 1px solid rgba(52, 211, 153, 0.25);
+            color: var(--accent-emerald);
+        }
+
+        .status-badge--checking {
+            background: rgba(234, 179, 8, 0.12);
+            border: 1px solid rgba(234, 179, 8, 0.25);
+            color: #eab308;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .status-badge--connected .status-dot {
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ========== Translator Card ========== */
+        .translator {
+            flex: 1;
+            background: var(--bg-glass);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .translator__panels {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            flex: 1;
+            min-height: 350px;
+        }
+
+        .translator__panel {
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+        }
+
+        .translator__panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .translator__lang {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .translator__lang-flag {
+            font-size: 18px;
+        }
+
+        .translator__lang-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .translator__char-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .translator__textarea {
+            flex: 1;
+            width: 100%;
+            padding: 16px 20px;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            line-height: 1.7;
+            color: var(--text-primary);
+            resize: none;
+        }
+
+        .translator__textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .translator__output {
+            flex: 1;
+            padding: 16px 20px;
+            font-size: 15px;
+            line-height: 1.7;
+            color: var(--text-primary);
+            overflow-y: auto;
+            min-height: 100px;
+        }
+
+        .translator__output--empty {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* ========== Divider ========== */
+        .translator__divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 64px;
+            background: rgba(255, 255, 255, 0.02);
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .translate-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--gradient-main);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.35);
+            position: relative;
+        }
+
+        .translate-btn:hover:not(:disabled) {
+            transform: scale(1.1);
+            box-shadow: 0 6px 30px rgba(99, 102, 241, 0.5);
+        }
+
+        .translate-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .translate-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .translate-btn svg {
+            width: 20px;
+            height: 20px;
+            color: white;
+            transition: var(--transition);
+        }
+
+        .translate-btn--loading svg {
+            display: none;
+        }
+
+        .translate-btn__spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        .translate-btn--loading .translate-btn__spinner {
+            display: block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ========== Footer Bar ========== */
+        .translator__footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        .translator__footer-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .translator__meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .translator__meta svg {
+            width: 14px;
+            height: 14px;
+            color: var(--text-muted);
+        }
+
+        .translator__meta--active {
+            color: var(--accent-cyan);
+        }
+
+        .translator__meta--active svg {
+            color: var(--accent-cyan);
+        }
+
+        .copy-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.10);
+            color: var(--text-primary);
+        }
+
+        .copy-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .copy-btn--copied {
+            color: var(--accent-emerald);
+            border-color: rgba(52, 211, 153, 0.30);
+        }
+
+        /* ========== Error Toast ========== */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            padding: 12px 24px;
+            background: rgba(244, 63, 94, 0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(244, 63, 94, 0.30);
+            border-radius: var(--radius-md);
+            color: #fda4af;
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 100;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .toast--visible {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* ========== Model Info ========== */
+        .model-info {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .model-info a {
+            color: var(--accent-indigo);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+
+        .model-info a:hover {
+            color: var(--accent-violet);
+            text-decoration: underline;
+        }
+
+        /* ========== Keyboard shortcut hint ========== */
+        .shortcut-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        kbd {
+            display: inline-block;
+            padding: 1px 5px;
+            font-size: 11px;
+            font-family: 'Inter', monospace;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 4px;
+            color: var(--text-secondary);
+        }
+
+        /* ========== Responsive ========== */
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px 12px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .connection-bar {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .connection-bar__label {
+                width: 100%;
+            }
+
+            .connection-bar__input {
+                min-width: 0;
+            }
+
+            .translator__panels {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr auto 1fr;
+            }
+
+            .translator__divider {
+                width: 100%;
+                height: 56px;
+                border-left: none;
+                border-right: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.05);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            }
+
+            .translator__footer {
+                flex-direction: column;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated background orbs -->
+    <div class="bg-orb bg-orb--1"></div>
+    <div class="bg-orb bg-orb--2"></div>
+    <div class="bg-orb bg-orb--3"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header__badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                    <path d="M2 17l10 5 10-5"/>
+                    <path d="M2 12l10 5 10-5"/>
+                </svg>
+                MADLAD-400 3B + LoRA
+            </div>
+            <h1>MedEV Translation</h1>
+            <p class="header__sub">Medical English → Vietnamese powered by fine-tuned MADLAD-400</p>
+        </header>
+
+        <!-- Connection Bar -->
+        <div class="connection-bar">
+            <span class="connection-bar__label">API URL</span>
+            <input
+                type="url"
+                id="apiUrlInput"
+                class="connection-bar__input"
+                placeholder="https://xxxx-xx-xx.ngrok-free.app"
+                spellcheck="false"
+                autocomplete="off"
+            >
+            <button id="checkBtn" class="connection-bar__check-btn">Check</button>
+            <div id="statusBadge" class="status-badge status-badge--disconnected">
+                <span class="status-dot"></span>
+                <span id="statusText">Disconnected</span>
+            </div>
+        </div>
+
+        <!-- Translator Card -->
+        <div class="translator">
+            <div class="translator__panels">
+                <!-- Source Panel (English) -->
+                <div class="translator__panel">
+                    <div class="translator__panel-header">
+                        <div class="translator__lang">
+                            <span class="translator__lang-flag">🇬🇧</span>
+                            <span class="translator__lang-name">English</span>
+                        </div>
+                        <span id="charCount" class="translator__char-count">0 chars</span>
+                    </div>
+                    <textarea
+                        id="sourceText"
+                        class="translator__textarea"
+                        placeholder="Enter English medical text here..."
+                        spellcheck="false"
+                    ></textarea>
+                </div>
+
+                <!-- Divider + Translate Button -->
+                <div class="translator__divider">
+                    <button id="translateBtn" class="translate-btn" disabled title="Translate (Ctrl+Enter)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                            <polyline points="12 5 19 12 12 19"/>
+                        </svg>
+                        <div class="translate-btn__spinner"></div>
+                    </button>
+                </div>
+
+                <!-- Target Panel (Vietnamese) -->
+                <div class="translator__panel">
+                    <div class="translator__panel-header">
+                        <div class="translator__lang">
+                            <span class="translator__lang-flag">🇻🇳</span>
+                            <span class="translator__lang-name">Vietnamese</span>
+                        </div>
+                    </div>
+                    <div id="outputText" class="translator__output translator__output--empty">
+                        Translation will appear here...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="translator__footer">
+                <div class="translator__footer-left">
+                    <div id="inferenceTime" class="translator__meta">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span id="inferenceTimeText">—</span>
+                    </div>
+                    <div class="shortcut-hint">
+                        <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to translate
+                    </div>
+                </div>
+                <button id="copyBtn" class="copy-btn" style="visibility: hidden;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                    </svg>
+                    <span id="copyBtnText">Copy</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Model Info -->
+        <div class="model-info">
+            Model: <a href="https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA" target="_blank" rel="noopener">
+                NguyenAn05/MedEV-MADLAD400-3B-LoRA
+            </a>
+            &nbsp;·&nbsp; Base: google/madlad400-3b-mt
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // ========== DOM Elements ==========
+        const apiUrlInput = document.getElementById('apiUrlInput');
+        const checkBtn = document.getElementById('checkBtn');
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        const sourceText = document.getElementById('sourceText');
+        const outputText = document.getElementById('outputText');
+        const translateBtn = document.getElementById('translateBtn');
+        const charCount = document.getElementById('charCount');
+        const inferenceTimeMeta = document.getElementById('inferenceTime');
+        const inferenceTimeText = document.getElementById('inferenceTimeText');
+        const copyBtn = document.getElementById('copyBtn');
+        const copyBtnText = document.getElementById('copyBtnText');
+        const toast = document.getElementById('toast');
+
+        // ========== State ==========
+        let isConnected = false;
+        let isTranslating = false;
+        let lastTranslation = '';
+
+        // ========== LocalStorage ==========
+        const STORAGE_KEY = 'medev_api_url';
+
+        function loadSavedUrl() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                apiUrlInput.value = saved;
+            }
+        }
+
+        function saveUrl(url) {
+            localStorage.setItem(STORAGE_KEY, url);
+        }
+
+        // ========== API URL helpers ==========
+        function getBaseUrl() {
+            let url = apiUrlInput.value.trim();
+            // Remove trailing slash
+            while (url.endsWith('/')) url = url.slice(0, -1);
+            return url;
+        }
+
+        // ========== Status Badge ==========
+        function setStatus(status, text) {
+            statusBadge.className = `status-badge status-badge--${status}`;
+            statusText.textContent = text;
+
+            if (status === 'connected') {
+                isConnected = true;
+                updateTranslateBtnState();
+            } else if (status === 'disconnected') {
+                isConnected = false;
+                updateTranslateBtnState();
+            }
+        }
+
+        // ========== Health Check ==========
+        async function checkHealth() {
+            const baseUrl = getBaseUrl();
+            if (!baseUrl) {
+                showToast('Please enter the API URL from Kaggle notebook');
+                return;
+            }
+
+            setStatus('checking', 'Checking...');
+            checkBtn.disabled = true;
+            checkBtn.textContent = '...';
+
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 10000);
+
+                const res = await fetch(`${baseUrl}/health`, {
+                    signal: controller.signal,
+                    headers: { 'ngrok-skip-browser-warning': 'true' },
+                });
+                clearTimeout(timeout);
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setStatus('connected', 'Connected');
+                    saveUrl(baseUrl);
+                } else {
+                    setStatus('disconnected', `Error ${res.status}`);
+                    showToast(`Health check failed: HTTP ${res.status}`);
+                }
+            } catch (err) {
+                setStatus('disconnected', 'Disconnected');
+                if (err.name === 'AbortError') {
+                    showToast('Connection timed out — is the Kaggle notebook running?');
+                } else {
+                    showToast(`Cannot connect: ${err.message}`);
+                }
+            } finally {
+                checkBtn.disabled = false;
+                checkBtn.textContent = 'Check';
+            }
+        }
+
+        // ========== Translate ==========
+        async function doTranslate() {
+            const text = sourceText.value.trim();
+            if (!text) {
+                showToast('Please enter some text to translate');
+                return;
+            }
+            if (!isConnected) {
+                showToast('Connect to the API first');
+                return;
+            }
+            if (isTranslating) return;
+
+            isTranslating = true;
+            translateBtn.classList.add('translate-btn--loading');
+            translateBtn.disabled = true;
+            outputText.textContent = '';
+            outputText.classList.add('translator__output--empty');
+            outputText.textContent = 'Translating...';
+            inferenceTimeText.textContent = '...';
+            inferenceTimeMeta.classList.remove('translator__meta--active');
+
+            const startClient = performance.now();
+
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 120000);
+
+                const res = await fetch(`${getBaseUrl()}/translate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'ngrok-skip-browser-warning': 'true',
+                    },
+                    body: JSON.stringify({ text, max_new_tokens: 200 }),
+                    signal: controller.signal,
+                });
+                clearTimeout(timeout);
+
+                if (!res.ok) {
+                    const errBody = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errBody}`);
+                }
+
+                const data = await res.json();
+                lastTranslation = data.translated_text;
+
+                outputText.classList.remove('translator__output--empty');
+                outputText.textContent = lastTranslation;
+
+                // Show inference time
+                const serverMs = data.inference_time_ms;
+                const clientMs = performance.now() - startClient;
+                inferenceTimeText.textContent = `${Math.round(serverMs)} ms (server) · ${Math.round(clientMs)} ms (total)`;
+                inferenceTimeMeta.classList.add('translator__meta--active');
+
+                // Show copy button
+                copyBtn.style.visibility = 'visible';
+
+            } catch (err) {
+                outputText.classList.add('translator__output--empty');
+                outputText.textContent = 'Translation will appear here...';
+                inferenceTimeText.textContent = '—';
+
+                if (err.name === 'AbortError') {
+                    showToast('Translation timed out — the model may be loading');
+                } else {
+                    showToast(`Translation failed: ${err.message}`);
+                    // Re-check connection
+                    setStatus('disconnected', 'Disconnected');
+                }
+            } finally {
+                isTranslating = false;
+                translateBtn.classList.remove('translate-btn--loading');
+                updateTranslateBtnState();
+            }
+        }
+
+        // ========== Copy ==========
+        async function copyTranslation() {
+            if (!lastTranslation) return;
+
+            try {
+                await navigator.clipboard.writeText(lastTranslation);
+                copyBtnText.textContent = 'Copied!';
+                copyBtn.classList.add('copy-btn--copied');
+                setTimeout(() => {
+                    copyBtnText.textContent = 'Copy';
+                    copyBtn.classList.remove('copy-btn--copied');
+                }, 2000);
+            } catch {
+                // Fallback
+                const ta = document.createElement('textarea');
+                ta.value = lastTranslation;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                copyBtnText.textContent = 'Copied!';
+                setTimeout(() => { copyBtnText.textContent = 'Copy'; }, 2000);
+            }
+        }
+
+        // ========== Toast ==========
+        let toastTimer = null;
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('toast--visible');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('toast--visible');
+            }, 5000);
+        }
+
+        // ========== Helpers ==========
+        function updateTranslateBtnState() {
+            const hasText = sourceText.value.trim().length > 0;
+            translateBtn.disabled = !isConnected || !hasText || isTranslating;
+        }
+
+        // ========== Event Listeners ==========
+        checkBtn.addEventListener('click', checkHealth);
+
+        apiUrlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') checkHealth();
+        });
+
+        translateBtn.addEventListener('click', doTranslate);
+
+        sourceText.addEventListener('input', () => {
+            const len = sourceText.value.length;
+            charCount.textContent = `${len} char${len !== 1 ? 's' : ''}`;
+            updateTranslateBtnState();
+        });
+
+        sourceText.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                doTranslate();
+            }
+        });
+
+        copyBtn.addEventListener('click', copyTranslation);
+
+        // ========== Init ==========
+        loadSavedUrl();
+        updateTranslateBtnState();
+
+        // Auto-check if URL was saved
+        if (apiUrlInput.value.trim()) {
+            checkHealth();
+        }
+    </script>
+</body>
+</html>
