@@ -9,8 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto-core libcairo2 libgdk-pixbuf-2.0-0 libpango-1.0-0 libpangocairo-1.0-0 \
     shared-mime-info && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md alembic.ini ./
 COPY app ./app
+COPY migrations ./migrations
 RUN pip install --no-cache-dir .
 
 EXPOSE 8000

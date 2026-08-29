@@ -1,7 +1,8 @@
 """Europe PMC Open Access retrieval client for article seed data."""
 
+import asyncio
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from xml.etree import ElementTree
 
@@ -15,6 +16,9 @@ TOPIC_QUERIES = (
     ("Nutrition", "nutrition OR diet OR diabetes"),
     ("Public Health", "public health OR epidemiology OR prevention"),
 )
+GENERAL_MEDICAL_QUERY = " OR ".join(f"({query})" for _, query in TOPIC_QUERIES)
+SEED_TOKEN_BUCKETS = ("under_200", "exactly_200", "over_200")
+SEED_BUCKET_WORD_TARGETS = {"under_200": 160, "exactly_200": 200, "over_200": 360}
 
 
 @dataclass(frozen=True)
@@ -75,17 +79,25 @@ class EuropePmcClient:
                 added_for_topic += 1
         if len(articles) < target_count:
             fallback_results = await self._search(
-                topic_query=None, page_size=max((target_count - len(articles)) * 3, 10)
+                topic_query=GENERAL_MEDICAL_QUERY,
+                page_size=max((target_count - len(articles)) * 3, 10),
             )
             for result in fallback_results:
                 if len(articles) >= target_count:
                     break
-                article = await self._build_article("Medical Research", result)
+                article = await self._build_article("General Medicine", result)
                 if article is None or article.pmcid in seen_pmcids:
                     continue
                 articles.append(article)
                 seen_pmcids.add(article.pmcid)
         return articles
+
+    async def fetch_token_bucketed_articles(
+        self, target_count: int = 15
+    ) -> list[ImportedArticle]:
+        """Fetch Open Access articles and create balanced model-length demo excerpts."""
+        candidates = await self.fetch_open_access_articles(max(target_count * 2, target_count))
+        return build_token_bucketed_seed_set(candidates, target_count)
 
     async def _search(self, topic_query: str | None, page_size: int) -> list[dict[str, object]]:
         query = "OPEN_ACCESS:y AND HAS_FT:y"
@@ -141,10 +153,29 @@ class EuropePmcClient:
         )
 
     async def _fetch_full_text(self, pmcid: str) -> str | None:
-        response = await self._client.get(f"{EUROPE_PMC_API_URL}/{pmcid}/fullTextXML")
-        if response.status_code == httpx.codes.NOT_FOUND:
+        response: httpx.Response | None = None
+        for attempt in range(3):
+            try:
+                response = await self._client.get(
+                    f"{EUROPE_PMC_API_URL}/{pmcid}/fullTextXML"
+                )
+            except httpx.TransportError:
+                response = None
+            if response is not None and response.status_code == httpx.codes.NOT_FOUND:
+                return None
+            if response is not None and response.status_code < 400:
+                break
+            is_retryable = (
+                response is None
+                or response.status_code == 429
+                or response.status_code >= 500
+            )
+            if not is_retryable:
+                response.raise_for_status()
+            if attempt < 2:
+                await asyncio.sleep(0.5 * (2**attempt))
+        if response is None or response.status_code >= 400:
             return None
-        response.raise_for_status()
         try:
             root = ElementTree.fromstring(response.content)
         except ElementTree.ParseError:
@@ -226,3 +257,47 @@ class EuropePmcClient:
     @staticmethod
     def _local_name(tag: str) -> str:
         return tag.rsplit("}", maxsplit=1)[-1]
+
+
+def build_token_bucketed_seed_set(
+    articles: list[ImportedArticle], target_count: int = 15
+) -> list[ImportedArticle]:
+    """Return balanced source-order excerpts measured with a whitespace-token proxy.
+
+    MADLAD uses SentencePiece, which is intentionally not loaded by the web backend. These seed
+    labels therefore use whitespace-delimited words as a transparent token estimate. Runtime
+    inference remains protected by the translation service's smaller chunk limit.
+    """
+    if target_count < 1:
+        return []
+    selected: list[ImportedArticle] = []
+    used_ids: set[str] = set()
+    articles_by_category: dict[str, list[ImportedArticle]] = {}
+    for article in articles:
+        articles_by_category.setdefault(article.category_slug, []).append(article)
+    interleaved = [
+        category_articles[index]
+        for index in range(max(map(len, articles_by_category.values()), default=0))
+        for category_articles in articles_by_category.values()
+        if index < len(category_articles)
+    ]
+    for article in interleaved:
+        if len(selected) >= target_count:
+            break
+        bucket = SEED_TOKEN_BUCKETS[len(selected) % len(SEED_TOKEN_BUCKETS)]
+        target_words = SEED_BUCKET_WORD_TARGETS[bucket]
+        words = article.content_en.split()
+        minimum_words = 201 if bucket == "over_200" else target_words
+        if article.external_id in used_ids or len(words) < minimum_words:
+            continue
+        excerpt = " ".join(words[:target_words])
+        metadata = {
+            **article.source_metadata,
+            "seed_token_bucket": bucket,
+            "seed_estimated_token_count": len(excerpt.split()),
+            "source_word_count": len(words),
+            "content_is_seed_excerpt": len(words) > target_words,
+        }
+        selected.append(replace(article, content_en=excerpt, source_metadata=metadata))
+        used_ids.add(article.external_id)
+    return selected
