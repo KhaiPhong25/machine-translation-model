@@ -76,6 +76,13 @@ export type Translation = {
   created_at: string;
 };
 
+export type TextTranslation = {
+  original_text_en: string;
+  translated_text_vi: string;
+  model_id: string;
+  chunks_translated: number;
+};
+
 export type TranslationHistoryItem = Pick<
   Translation,
   "id" | "article_id" | "article_title" | "translated_text_vi" | "model_id" | "created_at"
@@ -288,6 +295,13 @@ export const favoritesApi = {
 };
 
 export const translationsApi = {
+  translateText(text: string): Promise<TextTranslation> {
+    return request<TextTranslation>(
+      "/translations/translate",
+      { method: "POST", body: JSON.stringify({ text }) },
+      true,
+    );
+  },
   translate(articleId: string): Promise<Translation> {
     return request<Translation>(`/articles/${articleId}/translate`, { method: "POST" }, true);
   },

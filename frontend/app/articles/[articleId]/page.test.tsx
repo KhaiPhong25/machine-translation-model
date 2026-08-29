@@ -47,6 +47,6 @@ describe("ArticleDetailPage", () => {
     expect(await screen.findByRole("heading", { name: "Cardiac study" })).toBeInTheDocument();
     expect(screen.getByText("The complete article content.")).toBeInTheDocument();
     expect(getArticle).toHaveBeenCalledWith("article-1");
-    await waitFor(() => expect(screen.getByRole("link", { name: "Translate article" })).toHaveAttribute("href", "/translate/progress?article_id=article-1"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Translate article" })).toHaveAttribute("href", "/translate?article_id=article-1"));
   });
 });

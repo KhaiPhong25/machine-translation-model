@@ -9,7 +9,7 @@ export function MobileNavigation() {
   const pathname = usePathname();
 
   return (
-    <nav className="grid grid-cols-4 border-t border-line md:hidden" aria-label="Mobile navigation">
+    <nav className="grid grid-cols-5 border-t border-line md:hidden" aria-label="Mobile navigation">
       {navigationItems.map(({ href, label, icon: Icon }) => {
         const selected = href === "/" ? pathname === "/" : pathname.startsWith(href.split("#")[0]);
         return (

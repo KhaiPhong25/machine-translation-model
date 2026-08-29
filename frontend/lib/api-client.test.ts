@@ -91,6 +91,23 @@ describe("API client", () => {
     expect(new Headers(fetchMock.mock.calls[2][1].headers).get("Authorization")).toBe("Bearer access-one");
   });
 
+  it("sends free-form text to the authenticated translation endpoint", async () => {
+    const translated = { original_text_en: "English", translated_text_vi: "Tiếng Việt", model_id: "model", chunks_translated: 1 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        access_token: "access-one", refresh_token: "refresh-one", token_type: "bearer", expires_in: 900,
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(translated), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await authApi.login("user@example.com", "Strong#Pass1");
+    await expect(translationsApi.translateText("English")).resolves.toEqual(translated);
+
+    expect(fetchMock.mock.calls[1][0]).toContain("/translations/translate");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ text: "English" });
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).get("Authorization")).toBe("Bearer access-one");
+  });
+
   it("loads translation history with the active user session", async () => {
     const history = { items: [], page: 1, page_size: 20, total_items: 0, total_pages: 0 };
     const fetchMock = vi.fn()
