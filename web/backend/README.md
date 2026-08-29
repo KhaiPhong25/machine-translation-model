@@ -28,7 +28,7 @@ GTK/Pango của WeasyPrint trên Windows và giữ được chức năng xuất 
 Thư mục dự án trong các ví dụ:
 
 ```text
-C:\Users\admin\Desktop\HTKWeb\HTKWeb
+C:\path\to\machine-translation-model\web
 ```
 
 ## 2. Tạo Translation API bằng Kaggle và ngrok
@@ -47,7 +47,7 @@ qua ngrok.
 Notebook có sẵn tại:
 
 ```text
-machine-translation-model/notebooks/kaggle_inference.ipynb
+model/notebooks/kaggle_inference.ipynb
 ```
 
 1. Tạo Kaggle Notebook mới và import file trên.
@@ -114,7 +114,7 @@ khi restart session; khi đó phải cập nhật `.env` và restart backend.
 Mở PowerShell:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 Copy-Item .env.example .env
 ```
 
@@ -145,7 +145,7 @@ model có context đầu vào khoảng 200 SentencePiece token.
 ### 4.1. Build image
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose build api
 ```
 
@@ -252,7 +252,7 @@ Database: medical_translation
 ### Phương án A — Development bằng npm
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 Copy-Item .env.local.example .env.local
 npm.cmd ci
 npm.cmd run dev
@@ -277,7 +277,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
 Sau đó:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 docker compose up -d --build
 docker compose ps
 docker compose logs -f frontend
@@ -344,7 +344,7 @@ Payload dịch văn bản nhập tay:
 Frontend:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 npm.cmd test
 npm.cmd run build
 ```
@@ -352,7 +352,7 @@ npm.cmd run build
 Backend local:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\ruff.exe check .
 ```
@@ -428,7 +428,7 @@ Stop-Process -Id PID_CUA_NEXTJS
 ### Dừng frontend Docker
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 docker compose stop frontend
 ```
 
@@ -447,7 +447,7 @@ docker compose down
 ### Dừng riêng backend API
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose stop api
 ```
 
@@ -468,7 +468,7 @@ docker compose restart api
 Chỉ dừng database sau khi các lệnh migration/seed đã kết thúc:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose stop database
 ```
 
@@ -481,7 +481,7 @@ docker compose start database
 ### Dừng toàn bộ backend stack nhưng giữ dữ liệu
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose down
 ```
 
@@ -496,10 +496,10 @@ docker compose up -d database api adminer
 Vì frontend và backend dùng hai file Compose khác nhau, chạy cả hai:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 docker compose down
 
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose down
 ```
 
@@ -515,7 +515,7 @@ docker ps
 > translations và history.
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose down -v
 ```
 
@@ -540,7 +540,7 @@ Trong Kaggle, chọn `Stop Session` hoặc `Interrupt Kernel`. Khi session dừn
 Khi chạy lại notebook, ngrok thường cấp URL mới. Cập nhật `backend/.env` rồi recreate API:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose up -d --force-recreate api
 ```
 
@@ -597,7 +597,7 @@ docker ps --filter publish=3000
 Nếu muốn dùng npm development, dừng frontend Docker:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 docker compose down
 npm.cmd run dev
 ```
@@ -631,14 +631,14 @@ docker compose up -d --force-recreate api
 3. Chạy backend:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\backend
+cd C:\path\to\machine-translation-model\web\backend
 docker compose up -d database api
 ```
 
 4. Chạy frontend:
 
 ```powershell
-cd C:\Users\admin\Desktop\HTKWeb\HTKWeb\frontend
+cd C:\path\to\machine-translation-model\web\frontend
 npm.cmd run dev
 ```
 
