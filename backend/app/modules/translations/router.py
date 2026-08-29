@@ -19,6 +19,8 @@ from app.modules.translations.exceptions import (
 )
 from app.modules.translations.pdf_renderer import TranslationPdfRenderer
 from app.modules.translations.schemas import (
+    TextTranslationRequest,
+    TextTranslationResponse,
     TranslationListQuery,
     TranslationListResponse,
     TranslationResponse,
@@ -26,6 +28,25 @@ from app.modules.translations.schemas import (
 from app.modules.translations.service import TranslationService
 
 router = APIRouter(tags=["translations"])
+
+
+@router.post("/translations/translate", response_model=TextTranslationResponse)
+async def translate_text(
+    request: TextTranslationRequest,
+    service: Annotated[TranslationService, Depends(get_translation_service)],
+    _user: Annotated[User, Depends(get_authenticated_user)],
+) -> TextTranslationResponse:
+    """Translate free-form English text for an authenticated user."""
+    try:
+        return await service.translate_text(request.text)
+    except TranslationInputError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
+    except TranslationModelUnavailableError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error
 
 
 @router.post("/articles/{article_id}/translate", response_model=TranslationResponse)

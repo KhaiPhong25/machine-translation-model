@@ -10,6 +10,7 @@ from app.modules.translations.exceptions import TranslationInputError, Translati
 from app.modules.translations.models import Translation
 from app.modules.translations.repository import TranslationRepository
 from app.modules.translations.schemas import (
+    TextTranslationResponse,
     TranslationListItem,
     TranslationListQuery,
     TranslationListResponse,
@@ -49,6 +50,19 @@ class TranslationService:
         self._engine = engine
         self._model_id = model_id
         self._chunk_word_limit = chunk_word_limit
+
+    async def translate_text(self, text: str) -> TextTranslationResponse:
+        """Translate user-provided English text without creating article history."""
+        chunks = split_source_text(text, self._chunk_word_limit)
+        if not chunks:
+            raise TranslationInputError("Enter English text to translate.")
+        translated_chunks = [await self._engine.translate(chunk) for chunk in chunks]
+        return TextTranslationResponse(
+            original_text_en=text.strip(),
+            translated_text_vi="\n\n".join(translated_chunks),
+            model_id=self._model_id,
+            chunks_translated=len(chunks),
+        )
 
     async def translate_article(
         self, user_id: uuid.UUID, article_id: uuid.UUID
@@ -145,7 +159,7 @@ class TranslationService:
 
 
 def split_source_text(text: str, chunk_word_limit: int) -> Sequence[str]:
-    """Split long source text into ordered model-safe word chunks.
+    """Split source text into ordered chunks of at most three sentences and a word limit.
 
     Args:
         text: Raw English article content.
@@ -160,19 +174,30 @@ def split_source_text(text: str, chunk_word_limit: int) -> Sequence[str]:
     sentences = re.split(r"(?<=[.!?])\s+|\n+", normalized)
     chunks: list[str] = []
     current_words: list[str] = []
+    current_sentence_count = 0
     for sentence in sentences:
         words = sentence.split()
+        if current_sentence_count == 3 and current_words:
+            chunks.append(" ".join(current_words))
+            current_words = []
+            current_sentence_count = 0
+        sentence_started = False
         while words:
             available = chunk_word_limit - len(current_words)
             if available == 0:
                 chunks.append(" ".join(current_words))
                 current_words = []
+                current_sentence_count = 0
                 available = chunk_word_limit
             current_words.extend(words[:available])
             words = words[available:]
+            sentence_started = True
             if len(current_words) == chunk_word_limit:
                 chunks.append(" ".join(current_words))
                 current_words = []
+                current_sentence_count = 0
+        if sentence_started and current_words:
+            current_sentence_count += 1
     if current_words:
         chunks.append(" ".join(current_words))
     return chunks

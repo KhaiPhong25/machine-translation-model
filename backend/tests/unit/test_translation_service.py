@@ -27,6 +27,33 @@ def test_split_source_text_preserves_order_and_enforces_word_limit() -> None:
     assert " ".join(chunks).split() == source.split()
 
 
+def test_split_source_text_limits_each_chunk_to_three_sentences() -> None:
+    source = "Sentence one. Sentence two. Sentence three. Sentence four. Sentence five."
+
+    chunks = split_source_text(source, 100)
+
+    assert chunks == [
+        "Sentence one. Sentence two. Sentence three.",
+        "Sentence four. Sentence five.",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_translation_service_translates_free_form_text_without_storing_it() -> None:
+    repository = MagicMock(spec=TranslationRepository)
+    engine = MagicMock()
+    engine.translate = AsyncMock(side_effect=["Một hai ba.", "Bốn năm sáu."])
+    service = TranslationService(
+        MagicMock(spec=ArticleService), repository, engine, "model-id", chunk_word_limit=3
+    )
+
+    response = await service.translate_text("One two three. Four five six.")
+
+    assert response.translated_text_vi == "Một hai ba.\n\nBốn năm sáu."
+    assert response.chunks_translated == 2
+    repository.create.assert_not_called()
+
+
 @pytest.mark.asyncio
 async def test_translation_service_translates_chunks_in_source_order() -> None:
     article_service = MagicMock(spec=ArticleService)

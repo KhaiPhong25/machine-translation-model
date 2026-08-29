@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = Field(default=7, gt=0)
     cors_allowed_origins: str = "http://localhost:3000"
     translation_model_id: str = "NguyenAn05/MedEV-MADLAD400-3B-LoRA"
-    translation_chunk_word_limit: int = Field(default=160, ge=1, le=200)
+    translation_chunk_word_limit: int = Field(default=120, ge=1, le=200)
     translation_max_new_tokens: int = Field(default=200, ge=1, le=512)
     translation_endpoint_url: str | None = None
     translation_endpoint_token: str | None = None

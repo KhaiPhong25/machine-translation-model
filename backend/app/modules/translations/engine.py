@@ -39,13 +39,20 @@ class HuggingFaceEndpointTranslationEngine:
         headers = {"Content-Type": "application/json"}
         if self._settings.translation_endpoint_token:
             headers["Authorization"] = f"Bearer {self._settings.translation_endpoint_token}"
-        payload = {
-            "inputs": text,
-            "parameters": {
-                "target_language": "vi",
+        if endpoint_url.rstrip("/").endswith("/translate"):
+            headers["ngrok-skip-browser-warning"] = "true"
+            payload = {
+                "text": text,
                 "max_new_tokens": self._settings.translation_max_new_tokens,
-            },
-        }
+            }
+        else:
+            payload = {
+                "inputs": text,
+                "parameters": {
+                    "target_language": "vi",
+                    "max_new_tokens": self._settings.translation_max_new_tokens,
+                },
+            }
         try:
             async with httpx.AsyncClient(
                 timeout=self._settings.translation_request_timeout_seconds

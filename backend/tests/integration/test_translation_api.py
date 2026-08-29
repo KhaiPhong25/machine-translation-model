@@ -17,6 +17,7 @@ from app.modules.translations.dependencies import (
 )
 from app.modules.translations.exceptions import TranslationModelUnavailableError
 from app.modules.translations.schemas import (
+    TextTranslationResponse,
     TranslationListItem,
     TranslationListQuery,
     TranslationListResponse,
@@ -31,6 +32,17 @@ class TranslationServiceStub:
         self.article_id: uuid.UUID | None = None
         self.user_id: uuid.UUID | None = None
         self.error: Exception | None = None
+
+    async def translate_text(self, text: str) -> TextTranslationResponse:
+        """Return a deterministic immediate text translation."""
+        if self.error is not None:
+            raise self.error
+        return TextTranslationResponse(
+            original_text_en=text,
+            translated_text_vi="Bản dịch tiếng Việt.",
+            model_id="NguyenAn05/MedEV-MADLAD400-3B-LoRA",
+            chunks_translated=1,
+        )
 
     async def translate_article(
         self, user_id: uuid.UUID, article_id: uuid.UUID
@@ -129,6 +141,32 @@ async def test_translate_article_returns_model_output(
     assert payload["id"]
     assert payload["created_at"]
     assert service.article_id == article_id
+
+
+@pytest.mark.asyncio
+async def test_translate_free_form_text_returns_model_output(
+    translation_client: tuple[AsyncClient, TranslationServiceStub],
+) -> None:
+    client, _ = translation_client
+
+    response = await client.post(
+        "/api/v1/translations/translate", json={"text": "English medical text."}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["original_text_en"] == "English medical text."
+    assert response.json()["translated_text_vi"] == "Bản dịch tiếng Việt."
+
+
+@pytest.mark.asyncio
+async def test_translate_free_form_text_rejects_empty_input(
+    translation_client: tuple[AsyncClient, TranslationServiceStub],
+) -> None:
+    client, _ = translation_client
+
+    response = await client.post("/api/v1/translations/translate", json={"text": ""})
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 @pytest.mark.asyncio

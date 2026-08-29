@@ -19,6 +19,21 @@ class TranslationResponse(BaseModel):
     created_at: datetime
 
 
+class TextTranslationRequest(BaseModel):
+    """Validated free-form English text submitted for immediate translation."""
+
+    text: str = Field(min_length=1, max_length=100_000)
+
+
+class TextTranslationResponse(BaseModel):
+    """Immediate translation result that is not attached to an article record."""
+
+    original_text_en: str
+    translated_text_vi: str = Field(min_length=1)
+    model_id: str
+    chunks_translated: int = Field(ge=1)
+
+
 class TranslationListQuery(BaseModel):
     """Validated pagination for a user's saved translation history."""
 
