@@ -1,0 +1,43 @@
+services:
+  api:
+    build: .
+    environment:
+      HTK_APP_ENV: development
+      HTK_DATABASE_URL: postgresql+asyncpg://postgres:postgres@database:5432/medical_translation
+      HTK_JWT_SECRET_KEY: ${HTK_JWT_SECRET_KEY:-development-only-change-this-jwt-secret}
+      HTK_CORS_ALLOWED_ORIGINS: ${HTK_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      HTK_TRANSLATION_ENDPOINT_URL: ${HTK_TRANSLATION_ENDPOINT_URL:-}
+      HTK_TRANSLATION_ENDPOINT_TOKEN: ${HTK_TRANSLATION_ENDPOINT_TOKEN:-}
+      HTK_TRANSLATION_CHUNK_WORD_LIMIT: ${HTK_TRANSLATION_CHUNK_WORD_LIMIT:-120}
+    ports:
+      - "8000:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medical_translation
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medical_translation"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer:4
+    ports:
+      - "8080:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

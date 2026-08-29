@@ -1,0 +1,25 @@
+# Frontend dependencies and generated output
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+
+# Frontend local environment files
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# Logs and local tooling
+frontend/*.log
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+frontend/.eslintcache
+frontend/*.tsbuildinfo
+
+# Operating system and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
