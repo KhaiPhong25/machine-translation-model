@@ -1,46 +1,122 @@
-# MedEV English–Vietnamese machine translation
+# MedEV Model — English–Vietnamese Medical Translation
 
-Repo này chuẩn bị 100.000 cặp câu y khoa EN–VI và fine-tune
-`google/madlad400-3b-mt` bằng LoRA/BF16 trên Modal H100. Các job cloud được
-tách theo mục tiêu trong `src/cache`, `src/finetune` và `src/evaluate`;
-adapter và kết quả đánh giá được upload thẳng lên Hugging Face Hub, không tải
-model về máy local.
+Thư mục `model` chứa toàn bộ phần dữ liệu và mô hình của đồ án: raw parallel corpus, notebook EDA/cleaning, processed train/validation/test splits, source fine-tune LoRA, source đánh giá, training log, predictions, metrics và Kaggle inference notebook.
+
+## Tổng quan
+
+| Hạng mục | Cấu hình |
+|---|---|
+| NLP task | Machine Translation: English → Vietnamese |
+| Domain | Medical, health and scientific text |
+| Base model | `google/madlad400-3b-mt` |
+| Adapter | LoRA trên attention modules `q`, `v` |
+| Precision | BF16, TF32 enabled |
+| Epoch | 3 |
+| Max source/target length | 200 / 200 tokens |
+| Dataset | 80.000 train / 10.000 validation / 10.000 test |
+| Evaluation | SacreBLEU 2.3.1 và chrF |
+| Trained adapter | [NguyenAn05/MedEV-MADLAD400-3B-LoRA](https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA) |
+
+## Cấu trúc
 
 ```text
-src/
-├── cache/       # CPU-only: tải model và tokenize train/valid vào Volume
-├── finetune/    # H100: load token cache, train LoRA, upload adapter
-├── evaluate/    # H100: generate, BLEU/ChrF, upload metrics
-└── common/      # Đọc .env, Modal resources và helper dùng chung
+model/
+├── data/
+│   ├── raw/                       # EN/VI text files trước cleaning
+│   └── processed/                 # train.jsonl, valid.jsonl, test.jsonl
+├── notebooks/
+│   ├── eda_and_cleaning.ipynb     # EDA, cleaning, sampling và split
+│   └── kaggle_inference.ipynb     # GPU inference API + ngrok
+├── results/
+│   ├── evaluation/
+│   │   ├── baseline/
+│   │   └── finetune/
+│   ├── training_log.csv
+│   ├── training_log.json
+│   └── training_metadata.json
+├── scripts/
+│   └── classify_numeric_mismatches.py
+├── src/
+│   ├── common/                    # settings, Modal runtime, fingerprints
+│   ├── finetune/                  # LoRA training và artifact export
+│   ├── evaluate/                  # generation, BLEU/chrF và comparison
+│   └── ui/                        # standalone inference UI asset
+├── .env.example
+└── requirements.txt
 ```
 
-Khởi tạo môi trường local:
+## Dependency local
+
+Khuyến nghị Python 3.11 cho phần model/Modal. Từ thư mục `model`:
 
 ```powershell
 python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Dữ liệu
+`requirements.txt` phục vụ notebook và Modal CLI ở máy local. PyTorch, Hugging Face Datasets, PEFT, Accelerate và các dependency chạy cloud được pin trong `src/common/runtime.py` và cài vào Modal image, vì vậy không cần GPU local để chạy các Modal job.
 
-Các file trong `data/processed` có schema JSONL `id`, `input`, `target`:
+## Flow 1 — Chuẩn bị dữ liệu
 
-- `train.jsonl`: 80.000 mẫu dùng để cập nhật LoRA.
-- `valid.jsonl`: 10.000 mẫu dùng để chọn checkpoint theo validation loss.
-- `test.jsonl`: 10.000 mẫu chỉ dùng để đánh giá trước và sau fine-tune.
+### Raw corpus
 
-## 1. Cấu hình `.env`
+Các file raw phải ghép cặp theo đúng thứ tự dòng:
 
-Tạo một Hugging Face access token có quyền ghi và tạo model repository tại
-[https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens). Không commit token vào Git.
+```text
+data/raw/train.en.txt ↔ data/raw/train.vi.txt   340.897 cặp
+data/raw/val.en.txt   ↔ data/raw/val.vi.txt       8.939 cặp
+data/raw/test.en.txt  ↔ data/raw/test.vi.txt      8.960 cặp
+```
 
-Repo có sẵn `.env.example`. Copy thành `.env` nếu file `.env` chưa tồn tại:
+Tổng raw corpus hiện có là 358.796 cặp câu. Repository không nhúng metadata mô tả nguồn upstream hoặc giấy phép của corpus. Khi nộp bài, nhóm phải ghi tên nguồn, URL, phiên bản/ngày truy cập và license chính xác trong report hoặc tài liệu provenance riêng; không nên suy đoán từ nội dung file.
+
+### Chạy EDA và cleaning
+
+```powershell
+cd model
+.\.venv\Scripts\jupyter-lab.exe notebooks\eda_and_cleaning.ipynb
+```
+
+Chạy notebook từ trên xuống. Notebook thực hiện flow sau:
+
+```text
+Load 6 raw files
+  → kiểm tra UTF-8 và alignment EN–VI
+  → merge corpus và lưu source lineage
+  → EDA độ dài, ký tự, duplicate và numeric mismatch
+  → rule-based cleaning
+  → loại extreme length ngoài P1–P99
+  → stratified sample 100.000 cặp với seed 42
+  → split 80.000 / 10.000 / 10.000
+  → thêm target token <2vi>
+  → export JSONL
+  → thống kê độ dài SentencePiece token trên train set
+```
+
+### Processed schema
+
+Mỗi dòng JSONL có đúng ba field:
+
+```json
+{"id": 1, "input": "<2vi> English source", "target": "Bản dịch tiếng Việt"}
+```
+
+| File | Số dòng | Mục đích |
+|---|---:|---|
+| `data/processed/train.jsonl` | 80.000 | Cập nhật LoRA weights |
+| `data/processed/valid.jsonl` | 10.000 | Validation loss và chọn best checkpoint |
+| `data/processed/test.jsonl` | 10.000 | Đánh giá baseline/fine-tuned, không dùng để train |
+
+## Flow 2 — Cấu hình Modal và Hugging Face
+
+Copy file môi trường:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Điền token, Hugging Face repo và các thông số chạy vào `.env`:
+Các biến chính:
 
 ```dotenv
 HF_TOKEN=hf_your_write_token
@@ -63,132 +139,184 @@ GENERATION_MAX_NEW_TOKENS=200
 NUM_BEAMS=4
 ```
 
-`.env` đã nằm trong `.gitignore`. Modal đọc file này ở máy local và truyền các
-giá trị vào container như một ephemeral Secret; file `.env` không được đóng
-gói trong image hay upload lên Hugging Face. Không cần tạo named Modal Secret.
-
-Kiểm tra profile và environment:
+Không commit `.env`. `HF_TOKEN` cần quyền đọc base model và quyền ghi vào model repository đích. Kiểm tra Modal CLI:
 
 ```powershell
 .\.venv\Scripts\modal.exe profile current
 .\.venv\Scripts\modal.exe environment list
 ```
 
-Pipeline tự tạo repo nếu chưa tồn tại. Đặt `HF_PRIVATE_REPO=false` nếu muốn repo
-public.
+Tên Modal environment đã dùng trong các lệnh lịch sử của project là `final-SL`. Nếu tài khoản của bạn dùng environment khác, thay giá trị sau `-e`.
 
-## 2. Cache MADLAD-400 bằng CPU
+## Flow 3 — Fine-tune LoRA
 
-Lệnh này cấp 16 CPU, tạo Modal Volume `medev-madlad-volume`, tải base model bằng
-16 download worker vào `/vol/huggingface`, rồi tokenize train/valid bằng 16 process và
-lưu Arrow dataset vào `/vol/tokenized`. Không yêu cầu GPU:
+### Cấu hình của submitted adapter
 
-```powershell
-.\.venv\Scripts\modal.exe run -e final-SL -n medev-cache -m src.cache.app
+Adapter công khai hiện tại được tạo với cấu hình ghi trong `results/training_metadata.json`:
+
+| Tham số | Giá trị thực tế |
+|---|---:|
+| Train batch/device | 16 |
+| Validation batch/device | 32 |
+| Gradient accumulation | 2 |
+| Effective train batch | 32 |
+| Learning rate | `1e-4` |
+| Epoch | 3 |
+| LoRA rank / alpha / dropout | 16 / 32 / 0,05 |
+| LoRA target modules | `q`, `v` |
+| Best validation loss | 0,92951256 |
+| GPU | NVIDIA H100 80 GB HBM3 |
+
+Các giá trị trong `.env.example` là default cho lần chạy mới, không phải toàn bộ cấu hình lịch sử của submitted adapter. Muốn tái lập đúng submitted run, đặt batch thành `16`, validation batch thành `32` và gradient accumulation thành `2`.
+
+### Điều kiện cache
+
+`src/finetune/app.py` không tự tải base model hoặc tự tạo tokenized dataset. Job yêu cầu Modal Volume `medev-madlad-volume` đã có:
+
+```text
+/vol/huggingface/     # cached base model/tokenizer
+/vol/tokenized/...    # train/validation Dataset đã token hóa
 ```
 
-Chạy lại cache khi đổi train/valid hoặc `MAX_SOURCE_LENGTH`/
-`MAX_TARGET_LENGTH`. Cache path chứa fingerprint dữ liệu và length nên không
-tái sử dụng nhầm phiên bản. Kiểm tra Volume bằng:
+Repository hiện không chứa `src/cache/app.py`. Vì vậy lệnh tạo cache từ một Modal Volume trống không có trong source hiện tại. Không chạy một command `src.cache.app` được sao chép từ tài liệu cũ vì module đó không tồn tại.
 
-```powershell
-.\.venv\Scripts\modal.exe volume ls -e final-SL medev-madlad-volume
-```
-
-Training và evaluation đặt `local_files_only=True`, vì vậy chúng sẽ dừng với
-lỗi nếu cache chưa có thay vì âm thầm tải model trong lúc H100 đang tính phí.
-
-## 3. Đánh giá baseline trước fine-tune
-
-Chạy test set 10.000 mẫu với beam search 4 và upload metric lên
-`evaluations/baseline` trong Hugging Face model repo:
-
-```powershell
-.\.venv\Scripts\modal.exe run -e final-SL -d -n medev-baseline -m src.evaluate.app::baseline
-```
-
-Theo dõi detached job:
-
-```powershell
-.\.venv\Scripts\modal.exe app logs medev-baseline -f -e final-SL
-```
-
-`metrics.json` luôn được upload. `predictions.jsonl` luôn được giữ trong Modal
-Volume nhưng chỉ upload lên HF khi `HF_UPLOAD_PREDICTIONS=true`. Metric dùng
-SacreBLEU 2.3.1 với BLEU tokenizer `13a`, exponential smoothing và ChrF
-character order 6/word order 0, tương ứng protocol trong paper MADLAD-400.
-
-## 4. Fine-tune LoRA/BF16 trong 3 epoch
-
-Chỉ `train.jsonl` cập nhật LoRA. `valid.jsonl` được dùng sau mỗi epoch để chọn
-checkpoint có validation loss thấp nhất:
+Khi Volume cache đã tồn tại, chạy fine-tune:
 
 ```powershell
 .\.venv\Scripts\modal.exe run -e final-SL -d -n medev-finetune -m src.finetune.app
 ```
 
-Theo dõi training:
+Theo dõi:
 
 ```powershell
 .\.venv\Scripts\modal.exe app logs medev-finetune -f -e final-SL
 ```
 
-Cấu hình mặc định:
+Job chọn checkpoint có validation loss thấp nhất, lưu adapter/tokenizer/log/metadata vào Volume và upload artifact lên Hugging Face Hub. Base model 3B không bị upload lại.
 
-- H100, BF16 và TF32.
-- LoRA `r=16`, `alpha=32`, dropout `0.05`, target modules `q` và `v`.
-- Batch/device 32, không gradient accumulation, effective batch size 32.
-- Validation batch 64; 12 persistent data workers với prefetch để giảm thời
-  gian H100 chờ CPU.
-- Gom các mẫu có độ dài gần nhau để giảm dynamic padding và tăng throughput.
-- Learning rate `1e-4`, warmup ratio `0.03`, fused AdamW.
-- Source/target length 200.
-- Seed 42, evaluation/save sau mỗi epoch.
+## Flow 4 — Đánh giá model
 
-Checkpoint trung gian được giữ trong Modal Volume. Sau khi train, thư mục
-adapter tốt nhất, tokenizer, model card, `training_metadata.json`,
-`training_log.json` và `training_log.csv` được upload vào root của Hugging Face
-repo. Hai file log chứa toàn bộ `Trainer.log_history` (train loss mỗi 25 step,
-validation loss và throughput theo epoch) để xem lại hoặc vẽ biểu đồ sau này.
-Base model 3B không bị upload lại. Nếu repo đã
-có `README.md`, pipeline giữ nguyên file đó thay vì ghi đè. Metadata còn lưu
-GPU utilization, power draw và peak VRAM do `nvidia-smi` lấy mẫu mỗi 5 giây.
+Evaluation dùng cùng test set 10.000 mẫu và cùng generation config cho baseline và fine-tuned model:
 
-## 5. Đánh giá sau fine-tune
+```text
+SacreBLEU 2.3.1
+  tokenizer: 13a
+  smoothing: exponential
+chrF
+  character order: 6
+  word order: 0
+generation
+  num_beams: 4
+  do_sample: false
+  early_stopping: true
+```
 
-Dùng chính Hugging Face repo ở bước train làm PEFT adapter:
+Khi Modal Volume đã cache base model, chạy baseline:
+
+```powershell
+.\.venv\Scripts\modal.exe run -e final-SL -d -n medev-baseline -m src.evaluate.app::baseline
+```
+
+Sau khi adapter đã có trên Hugging Face, chạy post-fine-tuning evaluation:
 
 ```powershell
 .\.venv\Scripts\modal.exe run -e final-SL -d -n medev-final-eval -m src.evaluate.app::finetuned
 ```
 
-Theo dõi job:
+Pipeline dùng SHA-256 của test set và fingerprint của generation config để ngăn so sánh hai run không tương thích.
 
-```powershell
-.\.venv\Scripts\modal.exe app logs medev-final-eval -f -e final-SL
-```
+### Kết quả đã ghi nhận
 
-Kết quả được upload vào `evaluations/finetuned`. So sánh hai file sau trên
-Hugging Face Hub:
+| Run | BLEU | chrF |
+|---|---:|---:|
+| Base MADLAD-400 | 37,7536 | 54,0361 |
+| MADLAD-400 + MedEV LoRA | 46,6252 | 61,8759 |
+| Delta | +8,8716 | +7,8398 |
+
+Local results dùng thư mục `results/evaluation/finetune`; Hugging Face artifact dùng path `evaluations/finetuned`.
+
+## Flow 5 — Chạy inference API trên Kaggle
+
+Đây là flow khuyến nghị cho demo web vì không yêu cầu GPU local.
+
+1. Tạo Kaggle Notebook mới và import `notebooks/kaggle_inference.ipynb`.
+2. Bật Accelerator GPU và Internet.
+3. Chạy cell cài dependency.
+4. Notebook tải base model và adapter `NguyenAn05/MedEV-MADLAD400-3B-LoRA`.
+5. Điền ngrok auth token vào biến `NGROK_TOKEN`.
+6. Chạy cell server và giữ session hoạt động.
+
+Notebook cung cấp:
 
 ```text
+GET  /health
+POST /translate
+GET  /docs
+```
+
+Payload thử nghiệm:
+
+```json
+{
+  "text": "The patient was diagnosed with acute myocardial infarction.",
+  "max_new_tokens": 200
+}
+```
+
+Response:
+
+```json
+{
+  "translated_text": "...",
+  "inference_time_ms": 1234.5
+}
+```
+
+Copy URL đầy đủ kết thúc bằng `/translate` vào `web/backend/.env`:
+
+```dotenv
+HTK_TRANSLATION_ENDPOINT_URL=https://example.ngrok-free.app/translate
+HTK_TRANSLATION_ENDPOINT_TOKEN=
+```
+
+Với Kaggle/ngrok, endpoint token phải để trống; ngrok auth token chỉ đặt trong Kaggle notebook.
+
+## Artifact đã công bố
+
+Hugging Face repository hiện có các artifact cần cho LoRA inference:
+
+```text
+adapter_config.json
+adapter_model.safetensors
+spiece.model
+tokenizer.json
+tokenizer_config.json
+special_tokens_map.json
+training_args.bin
+training_log.csv
+training_log.json
+training_metadata.json
 evaluations/baseline/metrics.json
 evaluations/finetuned/metrics.json
 ```
 
-Mỗi run lưu SHA-256 của test set và fingerprint của toàn bộ generation config.
-Post-evaluation kiểm tra fingerprint baseline trước khi load model; nếu test,
-length, batch, beam hoặc protocol khác nhau thì job dừng và yêu cầu chạy lại
-baseline. File finetuned có `delta_vs_baseline` được tính tự động.
+## Xử lý sự cố
 
-## Xử lý sự cố và kiểm soát chi phí
+- `Missing CPU-tokenized dataset`: Modal Volume chưa có tokenized cache tương ứng với fingerprint và max length.
+- `local_files_only` không tìm thấy model: base model/tokenizer chưa được cache trong `/vol/huggingface`.
+- CUDA OOM khi evaluation: giảm `GENERATION_BATCH_SIZE` cho cả baseline và fine-tuned run rồi chạy lại cả hai.
+- Không tải được Hugging Face adapter: kiểm tra `HF_TOKEN`, quyền repository và `HF_REPO_ID`.
+- Kaggle báo CUDA unavailable: bật GPU accelerator và restart session.
+- ngrok URL không truy cập được: Kaggle session đã dừng hoặc URL đã thay đổi.
 
-- Luôn chạy cache CPU trước khi bật H100.
-- Có thể bỏ `-d` để terminal chờ và hiển thị toàn bộ log trực tiếp.
-- Nếu evaluation bị out-of-memory, giảm `GENERATION_BATCH_SIZE` trong `.env`;
-  không đổi beam/length chỉ cho một trong hai lần đánh giá.
-- Xem các app đang chạy bằng
-  `.\.venv\Scripts\modal.exe app list -e final-SL`.
-- Dừng một app ngoài ý muốn bằng
-  `.\.venv\Scripts\modal.exe app stop APP_ID_OR_NAME -e final-SL`.
-- Không xóa Volume trước khi adapter đã xuất hiện đầy đủ trên Hugging Face Hub.
+Xem Modal app đang chạy:
+
+```powershell
+.\.venv\Scripts\modal.exe app list -e final-SL
+```
+
+Dừng app ngoài ý muốn:
+
+```powershell
+.\.venv\Scripts\modal.exe app stop APP_ID_OR_NAME -e final-SL
+```
