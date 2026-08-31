@@ -190,7 +190,6 @@ Tài khoản local:
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Admin | `admin@example.com` | `12345678` |
 | User | `user@example.com` | `12345678` |
 
 Không sử dụng các mật khẩu demo này trên môi trường production.
