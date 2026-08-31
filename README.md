@@ -4,17 +4,17 @@ MedEV là đồ án ứng dụng NLP dùng mô hình Transformer để dịch n�
 
 ## Kết quả chính
 
-| Thành phần | Thông tin |
-|---|---|
-| Bài toán | Machine Translation: English → Vietnamese |
-| Miền dữ liệu | Y khoa, sức khỏe và bài báo khoa học |
-| Base model | `google/madlad400-3b-mt` |
-| Phương pháp fine-tune | LoRA, BF16, 3 epoch |
-| Dataset sau xử lý | 80.000 train / 10.000 validation / 10.000 test |
-| Baseline | BLEU 37,75 / chrF 54,04 |
-| Fine-tuned | BLEU 46,63 / chrF 61,88 |
-| Mức cải thiện | +8,87 BLEU / +7,84 chrF |
-| LoRA adapter | [NguyenAn05/MedEV-MADLAD400-3B-LoRA](https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA) |
+| Thành phần             | Thông tin                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Bài toán               | Machine Translation: English → Vietnamese                                                     |
+| Miền dữ liệu          | Y khoa, sức khỏe và bài báo khoa học                                                     |
+| Base model               | `google/madlad400-3b-mt`                                                                     |
+| Phương pháp fine-tune | LoRA, BF16, 3 epoch                                                                            |
+| Dataset sau xử lý      | 80.000 train / 10.000 validation / 10.000 test                                                 |
+| Baseline                 | BLEU 37,75 / chrF 54,04                                                                        |
+| Fine-tuned               | BLEU 46,63 / chrF 61,88                                                                        |
+| Mức cải thiện         | +8,87 BLEU / +7,84 chrF                                                                        |
+| LoRA adapter             | [NguyenAn05/MedEV-MADLAD400-3B-LoRA](https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA) |
 
 Kết quả chi tiết nằm trong:
 
@@ -58,13 +58,13 @@ Backend không tải model 3B về máy chạy web. Model được triển khai 
 
 ## Dependency và công cụ
 
-| Phần | Runtime chính | File dependency |
-|---|---|---|
-| Data/model local | Python, Jupyter, Modal | `model/requirements.txt` |
-| Model container | PyTorch, Transformers, Datasets, PEFT | `model/src/common/runtime.py` |
-| Backend | Python 3.12, FastAPI | `web/backend/pyproject.toml`, `web/backend/uv.lock` |
-| Hosted HF endpoint | PyTorch, Transformers, PEFT | `web/backend/deployment/huggingface_endpoint/requirements.txt` |
-| Frontend | Node.js 22, Next.js 15 | `web/frontend/package.json`, `package-lock.json` |
+| Phần              | Runtime chính                        | File dependency                                                  |
+| ------------------ | ------------------------------------- | ---------------------------------------------------------------- |
+| Data/model local   | Python, Jupyter, Modal                | `model/requirements.txt`                                       |
+| Model container    | PyTorch, Transformers, Datasets, PEFT | `model/src/common/runtime.py`                                  |
+| Backend            | Python 3.12, FastAPI                  | `web/backend/pyproject.toml`, `web/backend/uv.lock`          |
+| Hosted HF endpoint | PyTorch, Transformers, PEFT           | `web/backend/deployment/huggingface_endpoint/requirements.txt` |
+| Frontend           | Node.js 22, Next.js 15                | `web/frontend/package.json`, `package-lock.json`             |
 
 Docker Desktop là phương án khuyến nghị để chạy PostgreSQL và backend, đặc biệt trên Windows vì WeasyPrint cần GTK/Pango.
 
@@ -98,7 +98,7 @@ docker compose run --rm api seed-open-access-articles
 docker compose up -d api adminer
 ```
 
-Swagger: <http://localhost:8000/docs>
+Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ### 3. Khởi chạy frontend
 
@@ -109,7 +109,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Mở <http://localhost:3000> và đăng nhập bằng tài khoản demo:
+Mở [http://localhost:3000](http://localhost:3000) và đăng nhập bằng tài khoản demo:
 
 ```text
 user@example.com / 12345678
@@ -153,18 +153,6 @@ npm.cmd ci
 npm.cmd test
 npm.cmd run build
 ```
-
-## Artifact và quy tắc nộp bài
-
-Repository đã chứa source code, raw/processed dataset, training log và evaluation outputs. LoRA weights được lưu trên Hugging Face. Khi đóng gói bài nộp cần bảo đảm bộ nộp cuối cùng có:
-
-- Toàn bộ source code.
-- Dataset huấn luyện/validation/test.
-- LoRA adapter weights hoặc liên kết tải artifact.
-- Project report.
-- File ZIP đặt tên theo đúng danh sách mã số sinh viên.
-
-Nếu dùng liên kết ngoài do file quá lớn, tạo file `.txt` theo đúng định dạng tên trong đề bài và đảm bảo người chấm có quyền truy cập.
 
 ## Giới hạn và lưu ý tái lập
 
