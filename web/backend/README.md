@@ -1,85 +1,111 @@
-# HTKWeb — Hướng dẫn cài đặt và chạy hệ thống
+# MedEV Web Backend — FastAPI, PostgreSQL và Translation Integration
 
-HTKWeb là ứng dụng dịch Anh–Việt cho văn bản và bài báo y khoa. Hệ thống gồm bốn thành phần:
+Backend cung cấp REST API cho ứng dụng dịch bài báo y khoa Anh–Việt. Hệ thống quản lý authentication, articles, favorites, translation history, PDF export và gọi model MedEV qua một remote inference endpoint.
+
+## Kiến trúc runtime
 
 ```text
-Trình duyệt
-    ↓
-Next.js frontend (localhost:3000)
-    ↓
-FastAPI backend (localhost:8000)
-    ├── PostgreSQL (localhost:5432)
-    └── Kaggle/ngrok Translation API
-            ↓
-       MADLAD-400 3B + LoRA
+Next.js frontend
+  ↓ HTTP /api/v1
+FastAPI backend
+  ├── PostgreSQL
+  ├── Europe PMC API
+  ├── WeasyPrint PDF renderer
+  └── Remote translation endpoint
+        ├── Kaggle + ngrok (flow demo)
+        └── Hugging Face Inference Endpoint (flow triển khai riêng)
 ```
 
-Hướng dẫn này ưu tiên chạy PostgreSQL và backend bằng Docker. Cách này tránh lỗi thư viện native
-GTK/Pango của WeasyPrint trên Windows và giữ được chức năng xuất PDF.
+Backend không tải MADLAD-400 3B vào container. Mỗi source chunk được gửi tới model endpoint qua HTTP, sau đó kết quả được ghép đúng thứ tự và lưu vào PostgreSQL đối với luồng dịch bài báo.
 
-## 1. Yêu cầu
+## Chức năng hiện có
+
+- Đăng ký, đăng nhập, refresh token và logout bằng JWT.
+- Hash password bằng Argon2.
+- Duyệt, tìm kiếm, lọc, sắp xếp và phân trang article.
+- Seed bài báo y khoa Open Access từ Europe PMC.
+- Favorites theo từng user.
+- Dịch text nhập tay và dịch article.
+- Chunking nội dung dài theo giới hạn từ và tối đa ba câu/chunk.
+- Translation history được scope theo user.
+- Xuất bản dịch article thành PDF song ngữ.
+- Alembic migrations, Swagger/OpenAPI, unit và integration tests.
+
+## Cấu trúc
+
+```text
+backend/
+├── app/
+│   ├── api/                    # API router tổng
+│   ├── core/                   # config, database và shared models
+│   └── modules/
+│       ├── auth/
+│       ├── articles/
+│       ├── favorites/
+│       ├── health/
+│       └── translations/
+├── deployment/
+│   └── huggingface_endpoint/   # custom HF handler + requirements
+├── migrations/                 # Alembic migrations
+├── tests/
+│   ├── unit/
+│   └── integration/
+├── .env.example
+├── alembic.ini
+├── docker-compose.yml
+├── Dockerfile
+├── pyproject.toml
+└── uv.lock
+```
+
+## Yêu cầu
+
+### Flow Docker được khuyến nghị
 
 - Docker Desktop đang chạy.
-- Node.js 22 và npm nếu chạy frontend ở chế độ development.
-- Tài khoản Kaggle đã xác minh số điện thoại để dùng GPU và Internet.
-- Tài khoản ngrok miễn phí.
-- Các cổng `3000`, `5432`, `8000` và `8080` chưa bị ứng dụng khác sử dụng.
+- Kaggle account đã bật GPU/Internet nếu dùng inference notebook.
+- ngrok account và auth token nếu dùng flow Kaggle.
+- Các port `3000`, `5432`, `8000`, `8080` chưa bị chiếm.
 
-Thư mục dự án trong các ví dụ:
+### Flow local development
 
-```text
-C:\path\to\machine-translation-model\web
-```
+- Python 3.12.
+- PostgreSQL 16 hoặc database tương thích.
+- GTK/Pango native libraries để dùng WeasyPrint trên Windows.
 
-## 2. Tạo Translation API bằng Kaggle và ngrok
+Nếu không muốn cài GTK/Pango trên Windows, dùng Docker backend.
 
-Backend không tải model 3B về máy local. Model chạy trên GPU Kaggle và được công khai tạm thời
-qua ngrok.
-
-### 2.1. Lấy ngrok auth token
-
-1. Đăng ký hoặc đăng nhập tại <https://dashboard.ngrok.com>.
-2. Mở <https://dashboard.ngrok.com/get-started/your-authtoken>.
-3. Sao chép auth token. Không commit token này vào Git.
-
-### 2.2. Mở notebook inference trên Kaggle
-
-Notebook có sẵn tại:
+## Flow chuẩn chạy toàn hệ thống
 
 ```text
-model/notebooks/kaggle_inference.ipynb
+1. Chạy Kaggle inference notebook
+2. Lấy public ngrok URL kết thúc bằng /translate
+3. Cấu hình backend .env
+4. Build backend image
+5. Start PostgreSQL
+6. Run Alembic migrations
+7. Seed demo users
+8. Seed medical articles
+9. Start FastAPI
+10. Start frontend
+11. Chạy demo end-to-end
 ```
 
-1. Tạo Kaggle Notebook mới và import file trên.
-2. Mở `Settings`.
-3. Chọn `Accelerator → GPU T4 x2`, `GPU T4 x1` hoặc `GPU P100`.
-4. Bật Internet trong `Environment Preferences` hoặc `Session Options`.
-5. Nếu GPU và Internet bị khóa, xác minh số điện thoại tại <https://www.kaggle.com/settings>,
-   tải lại trang và tạo một bản `Copy & Edit` mới.
+## 1. Khởi chạy Translation API trên Kaggle
 
-Kiểm tra GPU:
+Notebook nằm tại:
 
-```python
-import torch
-
-print("CUDA available:", torch.cuda.is_available())
-print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "None")
+```text
+../../model/notebooks/kaggle_inference.ipynb
 ```
 
-Kết quả cần có `CUDA available: True`.
+1. Import notebook vào Kaggle.
+2. Bật GPU accelerator và Internet.
+3. Chạy các cell từ trên xuống.
+4. Điền ngrok auth token vào biến `NGROK_TOKEN`.
+5. Giữ notebook session hoạt động.
 
-### 2.3. Cài dependency và chạy model
-
-Chạy tất cả cell trong notebook từ trên xuống. Nếu pip báo `Temporary failure in name
-resolution`, Internet của notebook chưa được bật.
-
-Trong cell ngrok, điền token:
-
-```python
-NGROK_TOKEN = "ngrok_token_cua_ban"
-```
-
-Cell cuối sẽ in ra:
+Kết quả mong đợi:
 
 ```text
 PUBLIC API URL: https://example.ngrok-free.app
@@ -88,9 +114,7 @@ Translate:      https://example.ngrok-free.app/translate
 API docs:       https://example.ngrok-free.app/docs
 ```
 
-URL backend cần là URL đầy đủ kết thúc bằng `/translate`.
-
-Kiểm tra model API bằng PowerShell:
+Kiểm tra endpoint bằng PowerShell:
 
 ```powershell
 $body = @{
@@ -106,24 +130,33 @@ Invoke-RestMethod `
     -Body $body
 ```
 
-Giữ notebook Kaggle chạy trong suốt thời gian dùng web. URL ngrok miễn phí thường thay đổi sau
-khi restart session; khi đó phải cập nhật `.env` và restart backend.
+URL ngrok miễn phí thường thay đổi khi session restart.
 
-## 3. Cấu hình backend
+## 2. Cấu hình backend
 
-Mở PowerShell:
+Từ thư mục `web/backend`:
 
 ```powershell
-cd C:\path\to\machine-translation-model\web\backend
 Copy-Item .env.example .env
 ```
 
-Mở `backend/.env` và cấu hình:
+Cấu hình khuyến nghị cho Kaggle/ngrok:
 
 ```dotenv
+HTK_APP_NAME=Medical Article Translation API
 HTK_APP_ENV=development
 HTK_DEBUG=false
-HTK_JWT_SECRET_KEY=thay-bang-mot-chuoi-bi-mat-dai-va-ngau-nhien
+HTK_API_V1_PREFIX=/api/v1
+HTK_OPENAPI_URL=/openapi.json
+HTK_DOCS_URL=/docs
+HTK_REDOC_URL=/redoc
+
+HTK_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/medical_translation
+
+HTK_JWT_SECRET_KEY=replace-with-a-long-random-secret
+HTK_JWT_ALGORITHM=HS256
+HTK_ACCESS_TOKEN_EXPIRE_MINUTES=15
+HTK_REFRESH_TOKEN_EXPIRE_DAYS=7
 HTK_CORS_ALLOWED_ORIGINS=http://localhost:3000
 
 HTK_TRANSLATION_MODEL_ID=NguyenAn05/MedEV-MADLAD400-3B-LoRA
@@ -134,92 +167,81 @@ HTK_TRANSLATION_ENDPOINT_TOKEN=
 HTK_TRANSLATION_REQUEST_TIMEOUT_SECONDS=120
 ```
 
-Khi dùng Kaggle/ngrok, `HTK_TRANSLATION_ENDPOINT_TOKEN` phải để trống. Ngrok auth token chỉ nằm
-trong notebook Kaggle.
+Không commit `.env`. Khi dùng Kaggle/ngrok, `HTK_TRANSLATION_ENDPOINT_TOKEN` để trống. Ngrok auth token chỉ đặt trong notebook.
 
-Backend chia văn bản dài thành từng chunk tối đa ba câu và 120 từ. Đây là khoảng an toàn cho
-model có context đầu vào khoảng 200 SentencePiece token.
+### Biến môi trường khi chạy Docker Compose
 
-## 4. Build database và backend từ đầu bằng Docker
+`docker-compose.yml` hiện truyền các biến sau từ `.env` vào API container:
 
-### 4.1. Build image
+```text
+HTK_JWT_SECRET_KEY
+HTK_CORS_ALLOWED_ORIGINS
+HTK_TRANSLATION_ENDPOINT_URL
+HTK_TRANSLATION_ENDPOINT_TOKEN
+HTK_TRANSLATION_CHUNK_WORD_LIMIT
+```
+
+Database URL được Compose đặt thành hostname `database`. Các setting khác dùng default trong `app/core/config.py`, gồm model ID `NguyenAn05/MedEV-MADLAD400-3B-LoRA`, max new tokens `200` và timeout `120` giây. Việc đổi ba giá trị này trong `.env` hiện chỉ có tác dụng với flow chạy backend trực tiếp; Compose chưa forward chúng vào container.
+
+## 3. Chạy PostgreSQL và backend bằng Docker
+
+### Build API image
 
 ```powershell
-cd C:\path\to\machine-translation-model\web\backend
 docker compose build api
 ```
 
-### 4.2. Khởi động PostgreSQL
+### Start database
 
 ```powershell
 docker compose up -d database
 docker compose ps
 ```
 
-Chờ database có trạng thái `healthy`:
+Chờ service `database` chuyển sang `healthy`.
 
-```text
-backend-database-1   Up ... (healthy)   0.0.0.0:5432->5432/tcp
-```
-
-### 4.3. Chạy migration
+### Chạy migrations
 
 ```powershell
 docker compose run --rm api alembic upgrade head
-```
-
-Kiểm tra revision:
-
-```powershell
 docker compose run --rm api alembic current
 ```
 
-Kết quả mong đợi:
+Revision mong đợi:
 
 ```text
 20260824_04 (head)
 ```
 
-### 4.4. Tạo tài khoản demo
+### Seed tài khoản demo
 
 ```powershell
 docker compose run --rm api seed-auth-data
 ```
 
-Tài khoản local:
-
-| Vai trò | Email | Mật khẩu |
+| Role | Email | Password |
 |---|---|---|
 | User | `user@example.com` | `12345678` |
 
-Không sử dụng các mật khẩu demo này trên môi trường production.
+Không dùng các credential demo này trong production.
 
-### 4.5. Seed 15 bài báo y khoa Open Access
+### Seed 15 bài báo y khoa
 
 ```powershell
 docker compose run --rm api seed-open-access-articles
 ```
 
-Seed lấy bài từ Europe PMC trong năm nhóm y khoa: tim mạch, ung thư, thần kinh, dinh dưỡng và
-y tế công cộng. Nhánh lấy bù cũng bị giới hạn trong các chủ đề này.
+Seed lấy Open Access articles từ Europe PMC theo năm nhóm: cardiovascular, oncology, neurology, nutrition và public health. Dữ liệu được chia thành các bucket `under_200`, `exactly_200` và `over_200` theo whitespace token để phục vụ demo chunking.
 
-15 bài được chia thành:
+Europe PMC có thể trả `429` hoặc `503`; client retry ba lần rồi bỏ qua record lỗi.
 
-- 5 bài `under_200` — 160 token ước tính.
-- 5 bài `exactly_200` — 200 token ước tính.
-- 5 bài `over_200` — trên 200, tối đa 360 token ước tính.
-
-Token seed là số từ phân tách bằng khoảng trắng, không phải SentencePiece token thực của model.
-
-Europe PMC đôi khi trả `429` hoặc `503`; client sẽ retry ba lần rồi bỏ qua bài lỗi và tiếp tục.
-
-Kiểm tra số lượng:
+Kiểm tra số lượng seed:
 
 ```powershell
 docker compose exec database psql -U postgres -d medical_translation -c "SELECT source_metadata->>'seed_token_bucket' AS token_group, COUNT(*) FROM articles WHERE source_metadata ? 'seed_token_bucket' GROUP BY token_group ORDER BY token_group;"
 ```
 
-### 4.6. Khởi động backend
+### Start API và Adminer
 
 ```powershell
 docker compose up -d api adminer
@@ -227,16 +249,17 @@ docker compose ps
 docker compose logs -f api
 ```
 
-Khi thấy `Application startup complete`, nhấn `Ctrl+C` để ngừng xem log; container vẫn chạy.
-
 Các địa chỉ:
 
-- Health: <http://localhost:8000/api/v1/health>
-- Swagger: <http://localhost:8000/docs>
-- OpenAPI: <http://localhost:8000/openapi.json>
-- Adminer: <http://localhost:8080>
+| Service | URL |
+|---|---|
+| Health | <http://localhost:8000/api/v1/health> |
+| Swagger | <http://localhost:8000/docs> |
+| ReDoc | <http://localhost:8000/redoc> |
+| OpenAPI | <http://localhost:8000/openapi.json> |
+| Adminer | <http://localhost:8080> |
 
-Thông tin Adminer:
+Adminer connection:
 
 ```text
 System: PostgreSQL
@@ -246,60 +269,40 @@ Password: postgres
 Database: medical_translation
 ```
 
-## 5. Build và chạy frontend
+## 4. Chạy backend local cho development/test
 
-### Phương án A — Development bằng npm
-
-```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-Copy-Item .env.local.example .env.local
-npm.cmd ci
-npm.cmd run dev
-```
-
-`frontend/.env.local` cần có:
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-```
-
-Mở <http://localhost:3000>.
-
-### Phương án B — Production build bằng Docker
-
-Tạo `frontend/.env`:
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-```
-
-Sau đó:
+Flow này yêu cầu PostgreSQL đang chạy và native libraries của WeasyPrint.
 
 ```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-docker compose up -d --build
-docker compose ps
-docker compose logs -f frontend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-Mở <http://localhost:3000>.
+Tạo `.env` như phần cấu hình. Với PostgreSQL expose ở local port 5432:
 
-Không chạy đồng thời frontend Docker và `npm run dev`, vì cả hai đều dùng cổng 3000.
+```dotenv
+HTK_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/medical_translation
+```
 
-## 6. Kiểm tra luồng hoàn chỉnh
+Chạy migration, seed và API:
 
-1. Đảm bảo notebook Kaggle còn chạy.
-2. Mở <http://localhost:3000>.
-3. Đăng nhập bằng `user@example.com / 12345678`.
-4. Mở `Translate`, nhập văn bản y khoa tiếng Anh và dịch.
-5. Mở một bài báo, chọn `Translate article`.
-6. Sau khi dịch bài báo, chọn `Export PDF`.
-7. Mở `History` để xem lại bản dịch đã lưu.
+```powershell
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\seed-auth-data.exe
+.\.venv\Scripts\seed-open-access-articles.exe
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000
+```
 
-Văn bản nhập tay không tạo article-history record nên không có nút PDF. Dịch nguyên bài báo được
-lưu vào history và có thể xuất PDF từ màn hình dịch hoặc lịch sử.
+## 5. API contract chính
 
-## 7. API chính
+Tất cả application routes dùng prefix `/api/v1`.
+
+### Health
+
+```text
+GET /api/v1/health
+```
 
 ### Authentication
 
@@ -330,7 +333,7 @@ GET  /api/v1/translations/{translation_id}
 GET  /api/v1/translations/{translation_id}/export.pdf
 ```
 
-Payload dịch văn bản nhập tay:
+Text translation payload:
 
 ```json
 {
@@ -338,228 +341,112 @@ Payload dịch văn bản nhập tay:
 }
 ```
 
-## 8. Kiểm thử
+Endpoint yêu cầu Bearer access token. Text nhập tay không tạo history record và không có PDF. Dịch article tạo record riêng theo user và có thể export PDF.
 
-Frontend:
+## 6. Translation flow
 
-```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-npm.cmd test
-npm.cmd run build
+```text
+Authenticated request
+  → validate source text/article
+  → split theo tối đa 120 whitespace words và tối đa 3 câu/chunk
+  → gọi remote endpoint lần lượt cho từng chunk
+  → ghép Vietnamese chunks đúng thứ tự
+  → text input: trả response, không lưu history
+  → article input: lưu Translation record theo user
+  → cho phép xem history và export bilingual PDF
 ```
 
-Backend local:
+Backend nhận cả response shape của Kaggle notebook (`translated_text`) và custom Hugging Face handler (`translated_text_vi`). Model/service error được map thành HTTP 503 mà không trả stack trace cho client.
+
+## 7. Chạy frontend
+
+Frontend có tài liệu riêng tại `../frontend/README.md`. Development flow nhanh:
 
 ```powershell
-cd C:\path\to\machine-translation-model\web\backend
+cd ..\frontend
+Copy-Item .env.local.example .env.local
+npm.cmd ci
+npm.cmd run dev
+```
+
+Mở <http://localhost:3000>.
+
+## 8. Demo end-to-end
+
+1. Đảm bảo Kaggle notebook và ngrok tunnel còn chạy.
+2. Kiểm tra backend health và Swagger.
+3. Mở frontend và đăng nhập `user@example.com / 12345678`.
+4. Duyệt hoặc tìm một bài báo.
+5. Add/remove favorite.
+6. Chọn `Translate article`.
+7. Xem original English và Vietnamese result.
+8. Mở History và mở lại record.
+9. Export PDF.
+10. Có thể vào trang Translate để thử text input không lưu history.
+
+## 9. Kiểm thử và lint
+
+Sau khi đã cài `.[dev]`:
+
+```powershell
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\ruff.exe check .
 ```
 
-Trên Windows, toàn bộ test suite cần GTK/Pango để import WeasyPrint. Nếu chưa cài các thư viện
-native này, chạy test backend trong CI/Linux hoặc chỉ chạy các test không import PDF renderer.
-Docker image hiện tại là image runtime, không đóng gói pytest và source test.
+Chạy một nhóm test:
 
-## 9. Lệnh vận hành thường dùng
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests\unit
+.\.venv\Scripts\python.exe -m pytest tests\integration
+```
 
-Xem trạng thái:
+Trên Windows, import WeasyPrint có thể thất bại nếu thiếu GTK/Pango. Docker image có native runtime libraries nhưng không đóng gói test source hoặc pytest; vì vậy full test suite nên chạy trong local environment đã cài native dependencies hoặc CI/Linux.
+
+## 10. Vận hành thường dùng
+
+Xem trạng thái và log:
 
 ```powershell
 docker compose ps
-```
-
-Xem log backend:
-
-```powershell
 docker compose logs -f api
 ```
 
-Restart backend sau khi đổi URL ngrok:
+Sau khi ngrok URL thay đổi:
 
 ```powershell
 docker compose up -d --force-recreate api
 ```
 
-Build lại sau khi sửa code backend:
+Sau khi sửa backend code:
 
 ```powershell
 docker compose up -d --build api
 ```
 
-Dừng backend stack nhưng giữ dữ liệu PostgreSQL:
+Dừng stack nhưng giữ PostgreSQL volume:
 
 ```powershell
 docker compose down
 ```
 
-Không dùng `docker compose down -v` nếu cần giữ dữ liệu, vì `-v` xóa PostgreSQL volume.
-
-## 10. Dừng và khởi động lại hệ thống
-
-### Dừng frontend chạy bằng npm
-
-Tại terminal đang chạy `npm.cmd run dev`, nhấn:
-
-```text
-Ctrl+C
-```
-
-Nếu terminal đã đóng nhưng Node.js vẫn giữ cổng 3000, tìm process:
+Khởi động lại hằng ngày:
 
 ```powershell
-Get-NetTCPConnection -LocalPort 3000 |
-    Select-Object LocalAddress, LocalPort, State, OwningProcess
+docker compose up -d database api
 ```
 
-Kiểm tra đúng process trước khi dừng:
+Không dùng `docker compose down -v` nếu cần giữ dữ liệu. `-v` xóa `postgres_data`, sau đó phải migration và seed lại từ đầu.
 
-```powershell
-Get-CimInstance Win32_Process -Filter "ProcessId = PID_CAN_KIEM_TRA" |
-    Select-Object ProcessId, Name, CommandLine
-```
+## 11. Troubleshooting
 
-Sau khi xác nhận đó là Next.js development server:
-
-```powershell
-Stop-Process -Id PID_CUA_NEXTJS
-```
-
-### Dừng frontend Docker
-
-```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-docker compose stop frontend
-```
-
-`stop` chỉ dừng container và giữ lại container để khởi động nhanh bằng:
-
-```powershell
-docker compose start frontend
-```
-
-Dừng và xóa container/network frontend:
-
-```powershell
-docker compose down
-```
-
-### Dừng riêng backend API
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose stop api
-```
-
-Khởi động lại API mà không build lại:
-
-```powershell
-docker compose start api
-```
-
-Restart API:
-
-```powershell
-docker compose restart api
-```
-
-### Dừng PostgreSQL
-
-Chỉ dừng database sau khi các lệnh migration/seed đã kết thúc:
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose stop database
-```
-
-Khởi động lại:
-
-```powershell
-docker compose start database
-```
-
-### Dừng toàn bộ backend stack nhưng giữ dữ liệu
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose down
-```
-
-Lệnh này xóa container và network nhưng giữ volume PostgreSQL. Lần sau chạy lại:
-
-```powershell
-docker compose up -d database api adminer
-```
-
-### Dừng toàn bộ container của cả frontend và backend
-
-Vì frontend và backend dùng hai file Compose khác nhau, chạy cả hai:
-
-```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-docker compose down
-
-cd C:\path\to\machine-translation-model\web\backend
-docker compose down
-```
-
-Kiểm tra container còn chạy:
-
-```powershell
-docker ps
-```
-
-### Xóa cả dữ liệu PostgreSQL — chỉ dùng khi muốn reset hoàn toàn
-
-> Cảnh báo: lệnh sau xóa vĩnh viễn database local, bao gồm users, articles, favorites,
-> translations và history.
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose down -v
-```
-
-Sau khi xóa volume, phải tạo lại database:
-
-```powershell
-docker compose up -d database
-docker compose run --rm api alembic upgrade head
-docker compose run --rm api seed-auth-data
-docker compose run --rm api seed-open-access-articles
-docker compose up -d api adminer
-```
-
-### Dừng Kaggle/ngrok model API
-
-Trong Kaggle, chọn `Stop Session` hoặc `Interrupt Kernel`. Khi session dừng:
-
-- URL ngrok không còn hoạt động.
-- Backend vẫn có thể chạy nhưng yêu cầu dịch sẽ trả lỗi endpoint unavailable.
-- Dữ liệu PostgreSQL và lịch sử cũ không bị ảnh hưởng.
-
-Khi chạy lại notebook, ngrok thường cấp URL mới. Cập nhật `backend/.env` rồi recreate API:
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose up -d --force-recreate api
-```
-
-### Dừng Docker Desktop
-
-Trước tiên nên chạy `docker compose down` cho frontend và backend. Sau đó chọn biểu tượng Docker
-Desktop trong system tray và chọn `Quit Docker Desktop`.
-
-Không tắt cưỡng bức Docker Desktop trong lúc PostgreSQL đang ghi dữ liệu.
-
-## 11. Xử lý lỗi thường gặp
-
-### `ConnectionRefusedError` khi migration
+### Database chưa healthy hoặc migration bị connection refused
 
 ```powershell
 docker compose up -d database
 docker compose ps
 ```
 
-Chỉ migration sau khi database là `healthy`.
+Chỉ chạy migration khi database healthy.
 
 ### `relation "users" does not exist`
 
@@ -568,77 +455,52 @@ docker compose run --rm api alembic upgrade head
 docker compose run --rm api seed-auth-data
 ```
 
-### `libgobject-2.0-0` hoặc WeasyPrint trên Windows
+### Translation endpoint unavailable
 
-Không chạy backend trực tiếp bằng Uvicorn trên Windows. Dùng backend Docker:
-
-```powershell
-docker compose up -d --build api
-```
-
-### Europe PMC trả `503`
-
-Client tự retry. Build image mới nhất và chạy seed lại:
-
-```powershell
-docker compose build api
-docker compose run --rm api seed-open-access-articles
-```
-
-### Port 3000 đang được sử dụng
-
-Kiểm tra frontend Docker:
-
-```powershell
-docker ps --filter publish=3000
-```
-
-Nếu muốn dùng npm development, dừng frontend Docker:
-
-```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-docker compose down
-npm.cmd run dev
-```
-
-### Frontend chạy cổng 3001 và bị CORS
-
-Nên giải phóng cổng 3000. Nếu cần dùng 3001, sửa backend `.env`:
-
-```dotenv
-HTK_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
-```
-
-Sau đó:
+1. Kiểm tra Kaggle session còn chạy.
+2. Mở public URL `/health`.
+3. Kiểm tra `HTK_TRANSLATION_ENDPOINT_URL` kết thúc bằng `/translate`.
+4. Để `HTK_TRANSLATION_ENDPOINT_TOKEN=` trống với Kaggle.
+5. Recreate API container.
 
 ```powershell
 docker compose up -d --force-recreate api
 ```
 
-### Dịch báo endpoint không khả dụng
+### CORS khi frontend chạy port khác
 
-1. Kiểm tra notebook Kaggle vẫn chạy.
-2. Mở URL `/health` của ngrok.
-3. Kiểm tra `HTK_TRANSLATION_ENDPOINT_URL` kết thúc bằng `/translate`.
-4. Để `HTK_TRANSLATION_ENDPOINT_TOKEN=` trống khi dùng Kaggle.
-5. Restart backend container.
+Ví dụ frontend dùng port 3001:
 
-## 12. Khởi động lại hệ thống hằng ngày
-
-1. Chạy notebook Kaggle và lấy URL ngrok mới.
-2. Cập nhật `backend/.env`.
-3. Chạy backend:
-
-```powershell
-cd C:\path\to\machine-translation-model\web\backend
-docker compose up -d database api
+```dotenv
+HTK_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
 ```
 
-4. Chạy frontend:
+Sau đó recreate API.
+
+### WeasyPrint/GTK/Pango trên Windows
+
+Dùng Docker backend:
 
 ```powershell
-cd C:\path\to\machine-translation-model\web\frontend
-npm.cmd run dev
+docker compose up -d --build api
 ```
 
-5. Mở <http://localhost:3000>.
+### Europe PMC trả 429/503
+
+Seed client tự retry. Có thể chạy seed lại; uniqueness constraint ngăn duplicate article:
+
+```powershell
+docker compose run --rm api seed-open-access-articles
+```
+
+### Port bị chiếm
+
+Kiểm tra container/process đang dùng port 5432, 8000 hoặc 8080 trước khi dừng. Không chạy đồng thời hai backend stack trên cùng port.
+
+## Security notes
+
+- Thay JWT secret demo bằng chuỗi dài, ngẫu nhiên.
+- Không commit `.env`, endpoint token hoặc ngrok token.
+- Không dùng demo password trong production.
+- Chỉ expose Adminer trong môi trường local/demo.
+- PostgreSQL credential trong Compose dành cho local development, không phải production.
