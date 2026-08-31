@@ -4,18 +4,18 @@ Thư mục `model` chứa toàn bộ phần dữ liệu và mô hình của đ�
 
 ## Tổng quan
 
-| Hạng mục | Cấu hình |
-|---|---|
-| NLP task | Machine Translation: English → Vietnamese |
-| Domain | Medical, health and scientific text |
-| Base model | `google/madlad400-3b-mt` |
-| Adapter | LoRA trên attention modules `q`, `v` |
-| Precision | BF16, TF32 enabled |
-| Epoch | 3 |
-| Max source/target length | 200 / 200 tokens |
-| Dataset | 80.000 train / 10.000 validation / 10.000 test |
-| Evaluation | SacreBLEU 2.3.1 và chrF |
-| Trained adapter | [NguyenAn05/MedEV-MADLAD400-3B-LoRA](https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA) |
+| Hạng mục               | Cấu hình                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| NLP task                 | Machine Translation: English → Vietnamese                                                     |
+| Domain                   | Medical, health and scientific text                                                            |
+| Base model               | `google/madlad400-3b-mt`                                                                     |
+| Adapter                  | LoRA trên attention modules`q`, `v`                                                       |
+| Precision                | BF16, TF32 enabled                                                                             |
+| Epoch                    | 3                                                                                              |
+| Max source/target length | 200 / 200 tokens                                                                               |
+| Dataset                  | 80.000 train / 10.000 validation / 10.000 test                                                 |
+| Evaluation               | SacreBLEU 2.3.1 và chrF                                                                       |
+| Trained adapter          | [NguyenAn05/MedEV-MADLAD400-3B-LoRA](https://huggingface.co/NguyenAn05/MedEV-MADLAD400-3B-LoRA) |
 
 ## Cấu trúc
 
@@ -39,8 +39,7 @@ model/
 ├── src/
 │   ├── common/                    # settings, Modal runtime, fingerprints
 │   ├── finetune/                  # LoRA training và artifact export
-│   ├── evaluate/                  # generation, BLEU/chrF và comparison
-│   └── ui/                        # standalone inference UI asset
+│   └── evaluate/                  # generation, BLEU/chrF và comparison
 ├── .env.example
 └── requirements.txt
 ```
@@ -102,11 +101,11 @@ Mỗi dòng JSONL có đúng ba field:
 {"id": 1, "input": "<2vi> English source", "target": "Bản dịch tiếng Việt"}
 ```
 
-| File | Số dòng | Mục đích |
-|---|---:|---|
-| `data/processed/train.jsonl` | 80.000 | Cập nhật LoRA weights |
-| `data/processed/valid.jsonl` | 10.000 | Validation loss và chọn best checkpoint |
-| `data/processed/test.jsonl` | 10.000 | Đánh giá baseline/fine-tuned, không dùng để train |
+| File                           | Số dòng | Mục đích                                              |
+| ------------------------------ | --------: | -------------------------------------------------------- |
+| `data/processed/train.jsonl` |    80.000 | Cập nhật LoRA weights                                  |
+| `data/processed/valid.jsonl` |    10.000 | Validation loss và chọn best checkpoint                |
+| `data/processed/test.jsonl`  |    10.000 | Đánh giá baseline/fine-tuned, không dùng để train |
 
 ## Flow 2 — Cấu hình Modal và Hugging Face
 
@@ -154,18 +153,18 @@ Tên Modal environment đã dùng trong các lệnh lịch sử của project l�
 
 Adapter công khai hiện tại được tạo với cấu hình ghi trong `results/training_metadata.json`:
 
-| Tham số | Giá trị thực tế |
-|---|---:|
-| Train batch/device | 16 |
-| Validation batch/device | 32 |
-| Gradient accumulation | 2 |
-| Effective train batch | 32 |
-| Learning rate | `1e-4` |
-| Epoch | 3 |
-| LoRA rank / alpha / dropout | 16 / 32 / 0,05 |
-| LoRA target modules | `q`, `v` |
-| Best validation loss | 0,92951256 |
-| GPU | NVIDIA H100 80 GB HBM3 |
+| Tham số                    |    Giá trị thực tế |
+| --------------------------- | ---------------------: |
+| Train batch/device          |                     16 |
+| Validation batch/device     |                     32 |
+| Gradient accumulation       |                      2 |
+| Effective train batch       |                     32 |
+| Learning rate               |               `1e-4` |
+| Epoch                       |                      3 |
+| LoRA rank / alpha / dropout |         16 / 32 / 0,05 |
+| LoRA target modules         |           `q`, `v` |
+| Best validation loss        |             0,92951256 |
+| GPU                         | NVIDIA H100 80 GB HBM3 |
 
 Các giá trị trong `.env.example` là default cho lần chạy mới, không phải toàn bộ cấu hình lịch sử của submitted adapter. Muốn tái lập đúng submitted run, đặt batch thành `16`, validation batch thành `32` và gradient accumulation thành `2`.
 
@@ -227,11 +226,11 @@ Pipeline dùng SHA-256 của test set và fingerprint của generation config đ
 
 ### Kết quả đã ghi nhận
 
-| Run | BLEU | chrF |
-|---|---:|---:|
-| Base MADLAD-400 | 37,7536 | 54,0361 |
+| Run                     |    BLEU |    chrF |
+| ----------------------- | ------: | ------: |
+| Base MADLAD-400         | 37,7536 | 54,0361 |
 | MADLAD-400 + MedEV LoRA | 46,6252 | 61,8759 |
-| Delta | +8,8716 | +7,8398 |
+| Delta                   | +8,8716 | +7,8398 |
 
 Local results dùng thư mục `results/evaluation/finetune`; Hugging Face artifact dùng path `evaluations/finetuned`.
 
