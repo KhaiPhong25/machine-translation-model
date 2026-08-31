@@ -221,7 +221,6 @@ docker compose run --rm api seed-auth-data
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@example.com` | `12345678` |
 | User | `user@example.com` | `12345678` |
 
 Không dùng các credential demo này trong production.
